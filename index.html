@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>City of Pleasant Ridge — FY27 Budget Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --navy: #0f2942;
+    --navy-light: #1a3d5c;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --green: #059669;
+    --green-bg: #ecfdf5;
+    --amber: #d97706;
+    --amber-bg: #fffbeb;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --slate: #475569;
+    --slate-bg: #f1f5f9;
+    --teal: #0d9488;
+    --teal-bg: #f0fdfa;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(15,41,66,0.06), 0 1px 2px rgba(15,41,66,0.04);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    font-size: 14px;
+  }
+
+  /* Header */
+  header {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%);
+    color: #fff;
+    padding: 18px 28px 0;
+    box-shadow: 0 2px 8px rgba(15,41,66,0.18);
+  }
+  .header-top {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 16px;
+  }
+  .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand .sub { font-size: 12.5px; color: #cbd5e1; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pill-meta { background: rgba(255,255,255,0.14); padding: 2px 9px; border-radius: 99px; font-weight: 600; color: #f8fafc; }
+  .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    border: none; cursor: pointer; border-radius: 7px; font-size: 13px; font-weight: 600;
+    padding: 8px 14px; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
+  }
+  .btn-primary { background: #3b82f6; color: #fff; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-success { background: #10b981; color: #fff; }
+  .btn-success:hover { background: #059669; }
+  .btn-ghost { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.22); }
+  .btn-ghost:hover { background: rgba(255,255,255,0.2); }
+  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: #f8fafc; }
+
+  /* Tabs */
+  nav.tabs {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .tab-btn {
+    background: transparent; border: none; color: #cbd5e1; cursor: pointer;
+    padding: 11px 18px; font-size: 13.5px; font-weight: 600;
+    border-bottom: 3px solid transparent; white-space: nowrap; transition: all 0.15s;
+  }
+  .tab-btn:hover { color: #fff; background: rgba(255,255,255,0.06); }
+  .tab-btn.active { color: #fff; border-bottom-color: #60a5fa; background: rgba(255,255,255,0.08); }
+
+  /* Live Update Banner */
+  #liveBanner {
+    display: none;
+    background: #ecfdf5; border-bottom: 1px solid #a7f3d0; color: #065f46;
+    padding: 10px 28px; font-size: 13px;
+  }
+  #liveBanner .inner {
+    max-width: 1440px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+
+  /* Main Container */
+  main { max-width: 1440px; margin: 22px auto 60px; padding: 0 24px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Grid & Cards */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px; }
+  .kpi-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-val { font-size: 26px; font-weight: 700; color: var(--navy); margin: 5px 0 4px; letter-spacing: -0.02em; }
+  .kpi-sub { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .kpi-bar { margin-top: 10px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px; box-shadow: var(--shadow); margin-bottom: 20px;
+  }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;
+    margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .card-title { font-size: 15.5px; font-weight: 700; color: var(--navy); }
+  .card-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  /* Pace Bar */
+  .pace-wrap { display: flex; align-items: center; gap: 8px; min-width: 145px; }
+  .pace-track {
+    position: relative; flex: 1; height: 9px; background: #e2e8f0; border-radius: 99px; overflow: visible;
+  }
+  .pace-fill { height: 100%; border-radius: 99px; transition: width 0.25s; }
+  .pace-marker {
+    position: absolute; top: -3px; bottom: -3px; width: 2.5px; background: #0f172a; border-radius: 2px;
+    z-index: 2;
+  }
+  .pace-pct { font-size: 12px; font-weight: 700; min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Badges */
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
+  }
+  .b-green { background: var(--green-bg); color: var(--green); }
+  .b-teal { background: var(--teal-bg); color: var(--teal); }
+  .b-amber { background: var(--amber-bg); color: var(--amber); }
+  .b-red { background: var(--red-bg); color: var(--red); }
+  .b-slate { background: var(--slate-bg); color: var(--slate); }
+  .b-blue { background: var(--accent-soft); color: var(--accent); }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; padding: 9px 10px; background: #f8fafc; color: var(--muted);
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+    border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--navy); }
+  td {
+    padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle;
+  }
+  tr.clickable { cursor: pointer; transition: background 0.1s; }
+  tr.clickable:hover { background: #f8fafc; }
+  tr.total-row td { font-weight: 700; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: none; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gl-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  /* Filters */
+  .filter-bar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px;
+  }
+  .filter-bar input, .filter-bar select {
+    padding: 7px 11px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px; background: #fff; color: var(--text);
+  }
+  .filter-bar input { min-width: 240px; flex: 1; max-width: 340px; }
+
+  /* Chart containers */
+  .chart-box { position: relative; height: 310px; width: 100%; }
+  .chart-box-sm { position: relative; height: 240px; width: 100%; }
+  .chart-box-tall { position: relative; height: 380px; width: 100%; }
+
+  /* Legend note */
+  .legend-inline { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
+  .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .marker-sample { display: inline-block; width: 3px; height: 11px; background: #0f172a; margin-right: 4px; vertical-align: middle; }
+
+  /* Callout */
+  .callout {
+    background: #eff6ff; border-left: 4px solid #2563eb; padding: 12px 16px; border-radius: 6px;
+    font-size: 13px; color: #1e3a8a; margin-bottom: 18px;
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+    z-index: 1000; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 12px; max-width: 780px; width: 100%;
+    max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 45px rgba(15,23,42,0.28);
+    padding: 22px 26px;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .modal-close {
+    background: #f1f5f9; border: none; border-radius: 6px; width: 30px; height: 30px;
+    font-size: 18px; cursor: pointer; color: var(--slate);
+  }
+  .modal-close:hover { background: #e2e8f0; }
+
+  /* Dropzone */
+  .dropzone {
+    border: 2px dashed #94a3b8; border-radius: 10px; padding: 34px 20px; text-align: center;
+    background: #f8fafc; cursor: pointer; transition: all 0.15s; margin: 14px 0;
+  }
+  .dropzone.dragover { border-color: #2563eb; background: #eff6ff; }
+  .dropzone p { margin-top: 6px; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 1024px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    header { padding: 14px 16px 0; }
+    main { padding: 0 12px; }
+  }
+  @media print {
+    header .header-actions, nav.tabs, #liveBanner, .filter-bar { display: none !important; }
+    body { background: #fff; }
+    .card, .kpi-card { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="brand">
+      <h1 id="hdrTitle">City of Pleasant Ridge — FY27 Budget Dashboard</h1>
+      <div class="sub">
+        <span id="hdrDate">As of December 4, 2026</span>
+        <span class="pill-meta" id="hdrElapsed">42.7% of Fiscal Year Elapsed</span>
+        <span id="hdrBaseline">Seasonality Baseline: FY22–FY26</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-primary" onclick="openUploadModal()">⬆ Update BS&amp;A Excel</button>
+      <button class="btn btn-success" id="btnExportTop" style="display:none;" onclick="exportUpdatedHtml()">⬇ Export Updated index.html</button>
+      <button class="btn btn-ghost" onclick="window.print()">🖨 Print View</button>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="overview">Commission Overview</button>
+    <button class="tab-btn" data-tab="police">Police (Dept 301)</button>
+    <button class="tab-btn" data-tab="recreation">Recreation &amp; Pool</button>
+    <button class="tab-btn" data-tab="explorer">All-Funds Explorer</button>
+    <button class="tab-btn" data-tab="methodology">Methodology &amp; Seasonality</button>
+  </nav>
+</header>
+
+<div id="liveBanner">
+  <div class="inner">
+    <span id="liveBannerText">Loaded new BS&amp;A Excel file in browser.</span>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-success" style="padding:5px 12px;font-size:12.5px;" onclick="exportUpdatedHtml()">⬇ Export Updated index.html for GitHub</button>
+      <button class="btn btn-outline" style="padding:5px 10px;font-size:12.5px;" onclick="resetToEmbedded()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- TAB 1: COMMISSION OVERVIEW -->
+  <section id="tab-overview" class="tab-panel active">
+    <div class="kpi-grid" id="overviewKpis"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">General Fund Department Pacing (Actual % vs. Expected %)</div>
+            <div class="card-sub">Expected % blends linear, seasonal (FY22–FY26), and lump-sum lines per department</div>
+          </div>
+        </div>
+        <div class="chart-box-tall"><canvas id="chartGfDepts"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Seasonality-Adjusted Watchlist (General Fund &amp; Pool)</div>
+            <div class="card-sub">Lines meaningfully deviating from their own expected curve (click any row for detail)</div>
+          </div>
+          <span class="badge b-amber" id="watchlistCount">0 items</span>
+        </div>
+        <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th class="num">Budget</th>
+                <th class="num">YTD</th>
+                <th>Actual vs. Exp</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="watchlistBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">All-Funds Financial Summary (15 Active Budgeted Funds)</div>
+          <div class="card-sub">Click any fund row to filter the All-Funds Explorer directly to that fund</div>
+        </div>
+        <div class="legend-inline">
+          <span><span class="marker-sample"></span>Expected Pace Marker</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fund</th>
+              <th class="num">Beg. Fund Bal.</th>
+              <th class="num">Rev Budget</th>
+              <th class="num">Rev YTD</th>
+              <th>Rev Pace</th>
+              <th class="num">Exp Budget</th>
+              <th class="num">Exp YTD</th>
+              <th>Exp Pace</th>
+              <th class="num">Net YTD</th>
+            </tr>
+          </thead>
+          <tbody id="allFundsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: POLICE -->
+  <section id="tab-police" class="tab-panel">
+    <div class="callout">
+      <strong>Controllable vs. Legacy Split:</strong> Retiree pension (<code>714.003</code>) and retiree healthcare (<code>712.003/004/006</code>) account for roughly a quarter of Police Services and are fixed city obligations. The cards below separate day-to-day operational spending from legacy retiree costs.
+    </div>
+    <div class="kpi-grid" id="policeKpis"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Police Key Operational Lines — Actual vs. Expected Pace</div>
+            <div class="card-sub">Overtime uses FY22–FY26 seasonal curve; wages &amp; fleet use linear pace</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartPoliceCats"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Police Overtime &amp; Part-Time — 5-Year Trend (FY22–FY27)</div>
+            <div class="card-sub">Annual actuals vs. FY27 adopted budget &amp; YTD progress</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartPoliceHist"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Police Services (Dept 301) — Complete Line-Item Detail</div>
+          <div class="card-sub">Click any line to view 5-year history and seasonal pacing curve</div>
+        </div>
+        <div class="legend-inline">
+          <button class="btn btn-outline" style="padding:4px 10px;font-size:12px;" id="btnPoliceFilter" onclick="togglePoliceLegacy()">Hide Retiree Legacy Lines</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>GL Number</th>
+              <th>Description</th>
+              <th>Model</th>
+              <th class="num">FY26 Actual</th>
+              <th class="num">FY27 Budget</th>
+              <th class="num">FY27 YTD</th>
+              <th>Pace (Bar vs. Marker)</th>
+              <th class="num">Remaining</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="policeBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: RECREATION & POOL -->
+  <section id="tab-recreation" class="tab-panel">
+    <div class="callout">
+      <strong>Why Seasonality Matters Here:</strong> Outdoor pool lifeguards (<code>251-759-704.000</code>), summer camps (<code>101-750-730.000</code>), and parks maintenance (<code>101-750-934.000</code>) are heavily front-loaded in Jul–Sep, while Swim Team Fees (<code>251-000-636.300</code>) and Program Registrations (<code>101-000-653.000</code>) surge in spring. Every seasonal line below is benchmarked against Pleasant Ridge's FY22–FY26 history instead of a straight-line calendar average.
+    </div>
+    <div class="kpi-grid" id="recKpis"></div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Seasonality Spotlight — Actual YTD % vs. Historical Seasonal Benchmark vs. Straight-Line</div>
+          <div class="card-sub">Shows why high early-year spend or low early-year revenue on seasonal lines is normal</div>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="chartRecSeasonal"></canvas></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Recreation &amp; Pool Fee Revenues</div>
+            <div class="card-sub">General Fund Rec fees + Fund 251 Pool revenues</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Model</th>
+                <th class="num">Budget</th>
+                <th class="num">YTD</th>
+                <th>Pace</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="recRevBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Pool / Fitness Facility (Fund 251) Expenditures</div>
+            <div class="card-sub">Click any row for 5-year history &amp; seasonal curve</div>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Model</th>
+                <th class="num">Budget</th>
+                <th class="num">YTD</th>
+                <th>Pace</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="poolExpBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">General Fund Recreation (Dept 750) Expenditures</div>
+          <div class="card-sub">Click any row for 5-year history &amp; seasonal curve</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>GL Number</th>
+              <th>Description</th>
+              <th>Model</th>
+              <th class="num">FY26 Actual</th>
+              <th class="num">FY27 Budget</th>
+              <th class="num">FY27 YTD</th>
+              <th>Pace (Bar vs. Marker)</th>
+              <th class="num">Remaining</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="recExpBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: ALL-FUNDS EXPLORER -->
+  <section id="tab-explorer" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">All-Funds Line-Item Explorer</div>
+          <div class="card-sub">Search, filter, sort, and click any GL account across all 15 active funds</div>
+        </div>
+        <span class="badge b-blue" id="explorerCount">0 lines</span>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="expSearch" placeholder="Search GL number or description..." oninput="renderExplorer()" />
+        <select id="expFund" onchange="renderExplorer()"><option value="ALL">All 15 Funds</option></select>
+        <select id="expType" onchange="renderExplorer()">
+          <option value="ALL">Revenues &amp; Expenditures</option>
+          <option value="rev">Revenues Only</option>
+          <option value="exp">Expenditures Only</option>
+        </select>
+        <select id="expMode" onchange="renderExplorer()">
+          <option value="ALL">All Pacing Models</option>
+          <option value="seasonal">Seasonal (FY22–FY26)</option>
+          <option value="linear">Linear (Steady)</option>
+          <option value="lump">Lump-Sum / Scheduled</option>
+        </select>
+        <select id="expStatus" onchange="renderExplorer()">
+          <option value="ALL">All Statuses</option>
+          <option value="alert">Alerts Only (Over / Off Pace / Behind)</option>
+          <option value="watch">Watch Only</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" onclick="sortExplorer('gl')">GL Number ⇅</th>
+              <th class="sortable" onclick="sortExplorer('desc')">Description ⇅</th>
+              <th>Fund / Dept</th>
+              <th>Model</th>
+              <th class="num sortable" onclick="sortExplorer('fy26')">FY26 Act ⇅</th>
+              <th class="num sortable" onclick="sortExplorer('bud')">FY27 Bud ⇅</th>
+              <th class="num sortable" onclick="sortExplorer('ytd')">FY27 YTD ⇅</th>
+              <th class="sortable" onclick="sortExplorer('pct')">Pace (vs. Exp) ⇅</th>
+              <th class="num sortable" onclick="sortExplorer('varDol')">Pace Var $ ⇅</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="explorerBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: METHODOLOGY -->
+  <section id="tab-methodology" class="tab-panel">
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:8px;">1. Linear (Steady) Lines</div>
+        <span class="badge b-blue" style="margin-bottom:10px;">Straight-Line % of Year</span>
+        <p style="color:var(--slate);font-size:13.5px;">
+          Used for recurring operational lines that accrue evenly across the July 1 – June 30 fiscal year: full-time wages, FICA, active medical insurance, monthly janitorial/accounting contracts, street lighting, and wholesale utility bills. Expected % equals the exact percentage of the fiscal year elapsed as of the report date.
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-title" style="margin-bottom:8px;">2. Seasonal (FY22–FY26 Curve)</div>
+        <span class="badge b-teal" style="margin-bottom:10px;">Historical Curve Benchmark</span>
+        <p style="color:var(--slate);font-size:13.5px;">
+          Used for lines with predictable intra-year cycles: summer property taxes (~86% collected by Dec), pool part-time lifeguards (~68% spent Jul–Aug), swim team &amp; program fees (spring registration surge), parks maintenance, winter road salt/plowing, leaf collection, and state-lagged Act 51 / Revenue Sharing. Expected % is interpolated along Pleasant Ridge's FY22–FY26 curve for the exact report date.
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-title" style="margin-bottom:8px;">3. Lump-Sum / Scheduled</div>
+        <span class="badge b-slate" style="margin-bottom:10px;">Remaining-Budget Tracker</span>
+        <p style="color:var(--slate);font-size:13.5px;">
+          Used for one-time, annual, or project-driven lines: July 1 interfund transfers and IT/Admin charges (100% posted day one), semi-annual HSA funding, bond debt service, capital outlay, grants, audit/insurance bills, and dispatch contracts. These never trigger false mid-year pace alarms; they only flag if actual spending exceeds total budget.
+        </p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Monthly Refresh Workflow (GitHub Pages)</div>
+          <div class="card-sub">How to update this dashboard in under 60 seconds whenever you export a new BS&amp;A Budget Report</div>
+        </div>
+      </div>
+      <ol style="padding-left:20px;color:var(--slate);line-height:1.8;">
+        <li>Export your standard <strong>Budget Report</strong> to Excel from BS&amp;A (e.g., <code>Budget Report 2027.01.15.xlsx</code>).</li>
+        <li>Click <strong>⬆ Update BS&amp;A Excel</strong> in the top right of this dashboard and drag-and-drop the Excel file.</li>
+        <li>Verify the refreshed numbers, date, and seasonality-adjusted pace bars right in your browser.</li>
+        <li>Click <strong>⬇ Export Updated index.html</strong> to download a fresh, self-contained <code>index.html</code> file.</li>
+        <li>Drag that downloaded <code>index.html</code> into your GitHub repository to overwrite the old file—within ~60 seconds, the shared link for Department Heads and City Commissioners updates automatically.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<!-- LINE DETAIL MODAL -->
+<div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeDetailModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="gl-code" id="dmGl"></div>
+        <h2 id="dmTitle" style="font-size:18px;color:var(--navy);margin-top:2px;"></h2>
+        <div id="dmMeta" style="font-size:12.5px;color:var(--muted);margin-top:3px;"></div>
+      </div>
+      <button class="modal-close" onclick="closeDetailModal()">&times;</button>
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px;" id="dmStats"></div>
+    <div id="dmNote" class="callout" style="margin-bottom:14px;"></div>
+    <div class="grid-2" style="margin-bottom:0;">
+      <div>
+        <div style="font-size:12.5px;font-weight:700;color:var(--navy);margin-bottom:6px;">Intra-Year Pacing Curve (Jul 1 → Jun 30)</div>
+        <div class="chart-box-sm"><canvas id="chartDetailCurve"></canvas></div>
+      </div>
+      <div>
+        <div style="font-size:12.5px;font-weight:700;color:var(--navy);margin-bottom:6px;">Multi-Year Annual History (FY22–FY27)</div>
+        <div class="chart-box-sm"><canvas id="chartDetailHist"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="modal-backdrop" id="uploadModal" onclick="if(event.target===this) closeUploadModal()">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head">
+      <div>
+        <h2 style="font-size:18px;color:var(--navy);">Update Dashboard from BS&amp;A Excel</h2>
+        <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">All processing happens locally in your browser — no data is sent to any server.</div>
+      </div>
+      <button class="modal-close" onclick="closeUploadModal()">&times;</button>
+    </div>
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div style="font-size:28px;">📊</div>
+      <div style="font-weight:700;color:var(--navy);margin-top:6px;">Drag &amp; drop your BS&amp;A Budget Report (.xlsx) here</div>
+      <p>or click to browse (e.g., <code>Budget Report 2027.01.15.xlsx</code>)</p>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleFileSelect(event)" />
+    </div>
+    <div id="uploadStatus" style="font-size:13px;color:var(--slate);margin-top:8px;"></div>
+  </div>
+</div>
+
+<script>
+const INITIAL_DATA = /*__DATA_START__*/{"meta": {"city": "City of Pleasant Ridge", "fiscalYear": "FY27", "fyStart": "2026-07-01", "fyEnd": "2027-06-30", "reportDate": "2026-12-04", "sourceFile": "Budget Report 2026.12.04.xlsx", "baseline": "FY22\u2013FY26"}, "funds": {"101": {"name": "General Fund", "beg_fb": 3385623, "category": "General"}, "202": {"name": "Major Street Fund", "beg_fb": 167104, "category": "Streets"}, "203": {"name": "Local Street Fund", "beg_fb": 169906, "category": "Streets"}, "211": {"name": "Arts Fund", "beg_fb": 185474, "category": "Special Revenue"}, "218": {"name": "Infrastructure Improvements", "beg_fb": 1551256, "category": "Capital / Millage"}, "226": {"name": "Solid Waste Fund", "beg_fb": 217608, "category": "Special Revenue"}, "248": {"name": "Downtown Development Authority", "beg_fb": 101557, "category": "Special Revenue"}, "251": {"name": "Pool/Fitness Facility", "beg_fb": 117521, "category": "Recreation / Pool"}, "253": {"name": "SCAF Parks Endowment", "beg_fb": 4191883, "category": "Endowment"}, "259": {"name": "SCAF Remainder Fund", "beg_fb": 1170147, "category": "Endowment"}, "271": {"name": "Library Fund", "beg_fb": 47152, "category": "Special Revenue"}, "297": {"name": "Historical Fund", "beg_fb": 12061, "category": "Special Revenue"}, "301": {"name": "Debt Service (Voted Bonds)", "beg_fb": 15661, "category": "Debt Service"}, "401": {"name": "Capital Improvement Fund", "beg_fb": 255540, "category": "Capital"}, "592": {"name": "Water & Sewer Fund", "beg_fb": 8678156, "category": "Enterprise"}}, "curves": {"prop_tax": {"mode": "seasonal", "curve": [0, 78, 86, 97, 100], "note": "Summer property tax levy (~86% collected by early Dec)"}, "tifa_tax": {"mode": "seasonal", "curve": [0, 70, 82, 95, 100], "note": "DDA TIFA tax capture (~82% collected by early Dec)"}, "state_sales": {"mode": "seasonal", "curve": [0, 0, 22, 55, 100], "note": "State Revenue Sharing (bi-monthly with 2-month state lag)"}, "act51": {"mode": "seasonal", "curve": [0, 10, 32, 55, 100], "note": "Act 51 Gas Tax (monthly with 2-month state distribution lag)"}, "cable_peg": {"mode": "seasonal", "curve": [0, 0, 26, 52, 100], "note": "Quarterly franchise fee payments (lagged)"}, "bldg_permits": {"mode": "seasonal", "curve": [0, 38, 60, 84, 100], "note": "Construction-heavy Jul\u2013Nov (~60% collected by Dec)"}, "rec_reg": {"mode": "seasonal", "curve": [0, 19, 25, 45, 100], "note": "Heavy spring/summer camp registration surge (~25% by Dec)"}, "swim_team_rev": {"mode": "seasonal", "curve": [0, 3, 4, 80, 100], "note": "Swim team registration collected primarily in spring (Feb\u2013May)"}, "swim_lessons": {"mode": "seasonal", "curve": [0, 12, 18, 25, 100], "note": "Summer swim lesson registrations peak in spring/summer"}, "pool_visitors": {"mode": "seasonal", "curve": [0, 30, 30, 30, 100], "note": "Outdoor pool season (Jun\u2013Aug)"}, "dog_park": {"mode": "seasonal", "curve": [0, 30, 46, 72, 100], "note": "Annual pass renewals concentrated in spring/summer"}, "water_sales": {"mode": "seasonal", "curve": [0, 22, 41, 68, 100], "note": "Quarterly utility billing (higher summer irrigation)"}, "stormwater_rev": {"mode": "seasonal", "curve": [0, 17, 34, 67, 100], "note": "Quarterly utility billing cycle"}, "solid_waste_chg": {"mode": "seasonal", "curve": [0, 17, 34, 67, 100], "note": "Quarterly rubbish billing cycle"}, "pool_pt_wages": {"mode": "seasonal", "curve": [0, 62, 68, 70, 100], "note": "Summer lifeguards & pool staff (~68% spent Jul\u2013Aug)"}, "pool_swim_exp": {"mode": "seasonal", "curve": [0, 38, 40, 42, 100], "note": "Summer swim team coaching & meets (Jul\u2013Aug & Jun)"}, "pool_maint": {"mode": "seasonal", "curve": [0, 22, 45, 55, 100], "note": "Pool opening/closing & spring prep maintenance"}, "pool_chem": {"mode": "seasonal", "curve": [0, 15, 20, 25, 100], "note": "Purchased primarily before summer pool opening (May\u2013Jun)"}, "pool_util": {"mode": "seasonal", "curve": [0, 25, 48, 65, 100], "note": "Higher summer pool heating/electric & water usage"}, "rec_pt_wages": {"mode": "seasonal", "curve": [0, 44, 51, 64, 100], "note": "Summer camp & seasonal part-time staff front-loaded"}, "rec_spec_prog": {"mode": "seasonal", "curve": [0, 56, 63, 76, 100], "note": "Summer camps & fall events front-loaded (~63% by Dec)"}, "rec_parks_maint": {"mode": "seasonal", "curve": [0, 25, 55, 65, 100], "note": "Warm-weather parks & landscaping maintenance"}, "rec_contract": {"mode": "seasonal", "curve": [0, 32, 46, 70, 100], "note": "Seasonal program instructors & contractors"}, "winter_salt": {"mode": "seasonal", "curve": [0, 0, 20, 95, 100], "note": "Winter road salt purchased Dec\u2013Mar"}, "winter_plow": {"mode": "seasonal", "curve": [0, 0, 22, 98, 100], "note": "Winter snow plowing contract billed Nov\u2013Mar"}, "leaf_coll": {"mode": "seasonal", "curve": [0, 0, 35, 95, 100], "note": "Fall leaf collection billed Nov\u2013Jan"}, "police_ot": {"mode": "seasonal", "curve": [0, 35, 50, 78, 100], "note": "Slightly higher summer/fall event & shift coverage"}, "police_clean": {"mode": "lump", "curve": [0, 50, 55, 100, 100], "note": "Paid in semi-annual contractual installments"}, "lump_jul1": {"mode": "lump", "curve": [0, 100, 100, 100, 100], "note": "Posted 100% on July 1 (interfund transfer / admin charge)"}, "lump_hsa": {"mode": "lump", "curve": [0, 50, 50, 100, 100], "note": "Funded 50% in July and 50% in January"}, "lump_debt": {"mode": "lump", "curve": [0, 50, 50, 100, 100], "note": "Scheduled semi-annual/annual bond principal & interest"}, "lump_capital": {"mode": "lump", "curve": [0, 25, 43, 75, 100], "note": "Project-driven capital outlay (tracked by remaining budget)"}, "lump_contract": {"mode": "lump", "curve": [0, 25, 43, 75, 100], "note": "Lump-sum or periodic contract billing (tracked by remaining budget)"}, "lump_grant": {"mode": "lump", "curve": [0, 25, 43, 75, 100], "note": "Grant / non-recurring / market-driven item"}, "linear": {"mode": "linear", "curve": [0, 25.5, 42.7, 75, 100], "note": "Steady year-round pace (linear % of fiscal year)"}}, "seasonalityMap": {"101-000-401.000": "prop_tax", "101-000-401.001": "prop_tax", "101-000-402.002": "prop_tax", "101-000-402.003": "prop_tax", "101-000-410.500": "lump_grant", "101-000-439.000": "lump_grant", "101-000-445.000": "linear", "101-000-447.000": "prop_tax", "101-000-476.000": "linear", "101-000-477.000": "cable_peg", "101-000-478.000": "bldg_permits", "101-000-479.000": "bldg_permits", "101-000-480.000": "linear", "101-000-485.000": "linear", "101-000-522.000": "lump_grant", "101-000-543.000": "lump_grant", "101-000-543.001": "lump_grant", "101-000-569.000": "lump_grant", "101-000-573.000": "lump_grant", "101-000-576.500": "state_sales", "101-000-576.750": "state_sales", "101-000-607.000": "linear", "101-000-608.000": "linear", "101-000-609.000": "linear", "101-000-627.000": "lump_jul1", "101-000-627.100": "lump_jul1", "101-000-627.200": "lump_jul1", "101-000-635.000": "linear", "101-000-637.000": "linear", "101-000-641.100": "linear", "101-000-651.208": "dog_park", "101-000-653.000": "rec_reg", "101-000-656.000": "linear", "101-000-657.000": "linear", "101-000-665.000": "linear", "101-000-667.000": "linear", "101-000-675.000": "lump_grant", "101-000-675.001": "linear", "101-000-675.002": "lump_grant", "101-000-679.300": "linear", "101-000-696.000": "lump_grant", "101-101-715.000": "linear", "101-101-955.000": "linear", "101-101-956.000": "linear", "101-101-958.000": "linear", "101-172-702.000": "linear", "101-172-711.000": "linear", "101-172-712.000": "linear", "101-172-712.001": "linear", "101-172-712.003": "linear", "101-172-712.004": "linear", "101-172-712.005": "lump_hsa", "101-172-713.000": "linear", "101-172-714.003": "linear", "101-172-714.500": "linear", "101-172-715.000": "linear", "101-172-716.000": "linear", "101-172-724.000": "linear", "101-172-790.000": "linear", "101-172-956.000": "linear", "101-172-958.000": "linear", "101-215-702.000": "linear", "101-215-711.000": "linear", "101-215-712.000": "linear", "101-215-712.001": "linear", "101-215-712.002": "linear", "101-215-712.003": "linear", "101-215-712.004": "linear", "101-215-712.005": "lump_hsa", "101-215-712.006": "lump_hsa", "101-215-713.000": "linear", "101-215-714.000": "linear", "101-215-714.003": "linear", "101-215-715.000": "linear", "101-215-716.000": "linear", "101-215-724.000": "linear", "101-215-728.000": "linear", "101-215-731.000": "linear", "101-215-956.000": "linear", "101-215-958.000": "linear", "101-228-809.000": "linear", "101-228-851.000": "linear", "101-228-928.000": "linear", "101-228-970.000": "lump_capital", "101-228-983.000": "linear", "101-248-727.000": "linear", "101-248-728.000": "linear", "101-248-731.000": "linear", "101-248-733.000": "linear", "101-248-734.000": "linear", "101-248-803.000": "linear", "101-248-809.000": "linear", "101-248-809.002": "linear", "101-248-880.000": "linear", "101-248-900.000": "linear", "101-248-910.000": "lump_contract", "101-248-920.000": "linear", "101-248-931.000": "linear", "101-248-955.000": "linear", "101-249-809.000": "linear", "101-253-714.003": "linear", "101-253-801.000": "lump_contract", "101-253-809.001": "linear", "101-253-890.000": "linear", "101-253-954.000": "linear", "101-253-955.000": "linear", "101-253-960.100": "linear", "101-257-702.000": "linear", "101-257-711.000": "linear", "101-257-728.000": "linear", "101-257-804.000": "lump_contract", "101-257-901.000": "linear", "101-257-956.000": "linear", "101-262-704.000": "lump_contract", "101-262-711.000": "lump_contract", "101-262-715.000": "lump_contract", "101-262-728.000": "lump_contract", "101-262-731.000": "lump_contract", "101-262-809.000": "lump_contract", "101-262-900.000": "lump_contract", "101-262-970.000": "lump_capital", "101-266-815.000": "linear", "101-266-815.250": "linear", "101-266-815.500": "linear", "101-301-702.000": "linear", "101-301-703.000": "police_ot", "101-301-704.000": "linear", "101-301-705.000": "linear", "101-301-711.000": "linear", "101-301-712.000": "linear", "101-301-712.001": "linear", "101-301-712.002": "linear", "101-301-712.003": "linear", "101-301-712.004": "linear", "101-301-712.005": "lump_hsa", "101-301-712.006": "lump_hsa", "101-301-713.000": "linear", "101-301-714.000": "linear", "101-301-714.003": "linear", "101-301-714.500": "linear", "101-301-715.000": "linear", "101-301-716.000": "linear", "101-301-718.000": "linear", "101-301-718.100": "police_clean", "101-301-718.200": "linear", "101-301-720.000": "linear", "101-301-720.500": "linear", "101-301-724.000": "linear", "101-301-727.000": "linear", "101-301-731.000": "linear", "101-301-751.000": "linear", "101-301-803.000": "linear", "101-301-809.000": "linear", "101-301-809.200": "linear", "101-301-809.911": "lump_contract", "101-301-827.200": "lump_jul1", "101-301-929.000": "linear", "101-301-930.000": "linear", "101-301-955.000": "linear", "101-301-956.000": "linear", "101-301-958.000": "linear", "101-301-970.000": "lump_capital", "101-336-802.000": "linear", "101-371-702.000": "linear", "101-371-711.000": "linear", "101-371-715.000": "linear", "101-371-809.000": "linear", "101-371-811.000": "linear", "101-371-812.000": "linear", "101-371-813.000": "linear", "101-371-827.100": "lump_jul1", "101-371-827.200": "lump_jul1", "101-371-955.000": "linear", "101-441-702.000": "linear", "101-441-711.000": "linear", "101-441-712.000": "linear", "101-441-712.001": "linear", "101-441-712.003": "linear", "101-441-712.004": "linear", "101-441-713.000": "linear", "101-441-714.000": "linear", "101-441-714.003": "linear", "101-441-714.500": "linear", "101-441-715.000": "linear", "101-441-716.000": "linear", "101-441-731.000": "linear", "101-441-810.000": "linear", "101-441-920.000": "linear", "101-441-931.000": "linear", "101-441-955.000": "linear", "101-441-958.000": "linear", "101-441-970.000": "lump_capital", "101-448-921.000": "linear", "101-750-702.000": "linear", "101-750-704.000": "rec_pt_wages", "101-750-711.000": "linear", "101-750-712.000": "linear", "101-750-712.001": "linear", "101-750-712.002": "linear", "101-750-712.005": "lump_hsa", "101-750-713.000": "linear", "101-750-714.000": "linear", "101-750-714.003": "linear", "101-750-715.000": "linear", "101-750-716.000": "linear", "101-750-720.000": "linear", "101-750-727.000": "linear", "101-750-728.500": "linear", "101-750-729.000": "linear", "101-750-730.000": "rec_spec_prog", "101-750-731.000": "linear", "101-750-734.000": "linear", "101-750-803.000": "linear", "101-750-803.700": "linear", "101-750-809.000": "rec_contract", "101-750-827.200": "lump_jul1", "101-750-883.000": "linear", "101-750-890.000": "linear", "101-750-920.000": "linear", "101-750-929.000": "linear", "101-750-931.000": "linear", "101-750-934.000": "rec_parks_maint", "101-750-955.000": "linear", "101-750-956.000": "linear", "101-750-958.000": "linear", "101-750-970.000": "lump_capital", "101-966-995.211": "lump_jul1", "101-966-995.401": "lump_jul1", "202-000-556.000": "lump_grant", "202-000-579.000": "act51", "202-000-665.000": "linear", "202-261-827.000": "lump_jul1", "202-261-890.000": "linear", "202-261-955.000": "linear", "202-463-810.000": "linear", "202-474-731.000": "linear", "202-474-935.000": "linear", "202-478-731.000": "winter_salt", "202-478-810.000": "winter_plow", "202-902-970.446": "lump_capital", "202-966-995.203": "lump_jul1", "203-000-556.000": "lump_grant", "203-000-574.048": "lump_grant", "203-000-579.000": "act51", "203-000-665.000": "linear", "203-000-699.202": "lump_jul1", "203-463-731.000": "linear", "203-463-810.000": "linear", "203-474-731.000": "linear", "203-478-731.000": "winter_salt", "203-478-810.000": "winter_plow", "203-902-970.446": "lump_capital", "203-920-814.000": "lump_contract", "203-920-827.000": "lump_jul1", "203-920-890.000": "linear", "211-000-665.000": "linear", "211-000-699.101": "lump_jul1", "211-753-728.000": "linear", "211-753-809.000": "linear", "211-753-890.000": "linear", "211-753-900.000": "linear", "211-753-955.000": "linear", "211-902-970.211": "lump_capital", "218-000-406.000": "prop_tax", "218-000-532.000": "lump_grant", "218-000-569.000": "lump_grant", "218-000-573.000": "lump_grant", "218-000-665.000": "linear", "218-000-699.248": "lump_jul1", "218-902-970.003": "lump_capital", "218-902-970.446": "lump_capital", "218-902-970.447": "lump_capital", "218-902-970.750": "lump_capital", "218-905-991.044": "lump_debt", "218-905-992.044": "lump_debt", "218-905-993.000": "lump_debt", "218-920-890.000": "linear", "226-000-403.000": "prop_tax", "226-000-573.000": "lump_grant", "226-000-630.000": "solid_waste_chg", "226-000-642.000": "linear", "226-000-662.000": "linear", "226-000-665.000": "linear", "226-248-702.000": "linear", "226-248-711.000": "linear", "226-248-712.000": "linear", "226-248-712.001": "linear", "226-248-712.002": "linear", "226-248-712.003": "linear", "226-248-713.000": "linear", "226-248-714.000": "linear", "226-248-714.500": "linear", "226-248-715.000": "linear", "226-248-716.000": "linear", "226-248-890.000": "linear", "226-528-805.000": "linear", "226-528-806.250": "linear", "226-528-810.000": "linear", "226-528-810.001": "leaf_coll", "226-528-810.100": "lump_contract", "226-528-827.000": "lump_jul1", "226-528-827.200": "lump_jul1", "248-000-405.000": "tifa_tax", "248-000-410.500": "lump_grant", "248-000-573.000": "lump_grant", "248-000-665.000": "linear", "248-728-809.000": "linear", "248-728-827.000": "lump_jul1", "248-728-890.000": "linear", "248-728-995.218": "lump_jul1", "251-000-408.000": "prop_tax", "251-000-573.000": "lump_grant", "251-000-636.100": "pool_visitors", "251-000-636.200": "swim_lessons", "251-000-636.300": "swim_team_rev", "251-000-665.000": "linear", "251-000-671.000": "linear", "251-759-702.000": "linear", "251-759-704.000": "pool_pt_wages", "251-759-711.000": "linear", "251-759-712.000": "linear", "251-759-712.001": "linear", "251-759-712.002": "linear", "251-759-713.000": "linear", "251-759-715.000": "linear", "251-759-731.000": "linear", "251-759-731.500": "pool_chem", "251-759-738.000": "linear", "251-759-827.200": "lump_jul1", "251-759-880.200": "pool_swim_exp", "251-759-880.300": "pool_swim_exp", "251-759-880.400": "pool_swim_exp", "251-759-890.000": "linear", "251-759-920.000": "pool_util", "251-759-920.300": "pool_util", "251-759-929.000": "linear", "251-759-929.500": "pool_maint", "251-759-931.000": "linear", "251-759-970.000": "lump_capital", "253-000-665.100": "lump_grant", "253-966-995.401": "lump_jul1", "259-000-573.000": "lump_grant", "259-000-665.000": "linear", "259-248-890.000": "linear", "271-000-407.000": "prop_tax", "271-000-573.000": "lump_grant", "271-000-665.000": "linear", "271-790-800.000": "lump_contract", "271-790-827.000": "lump_jul1", "271-790-890.000": "linear", "297-000-642.000": "linear", "297-000-665.000": "linear", "297-000-675.000": "lump_grant", "297-000-675.250": "linear", "297-803-731.000": "linear", "297-803-890.000": "linear", "297-803-931.000": "linear", "297-803-955.000": "linear", "301-000-404.000": "prop_tax", "301-000-573.000": "lump_grant", "301-905-809.000": "linear", "301-905-816.000": "lump_debt", "301-905-991.047": "lump_debt", "301-905-994.047": "lump_debt", "401-000-665.000": "linear", "401-000-699.101": "lump_jul1", "401-000-699.253": "lump_jul1", "401-901-970.440": "lump_capital", "401-902-970.300": "lump_capital", "401-902-970.750": "lump_capital", "401-920-890.000": "linear", "592-000-401.600": "prop_tax", "592-000-573.000": "lump_grant", "592-000-642.000": "water_sales", "592-000-645.000": "stormwater_rev", "592-000-650.000": "linear", "592-000-662.000": "linear", "592-000-665.000": "linear", "592-000-671.000": "linear", "592-000-682.000": "linear", "592-536-702.000": "linear", "592-536-711.000": "linear", "592-536-712.000": "linear", "592-536-712.001": "linear", "592-536-712.002": "linear", "592-536-712.003": "linear", "592-536-712.005": "lump_hsa", "592-536-713.000": "linear", "592-536-714.000": "linear", "592-536-714.003": "linear", "592-536-714.500": "linear", "592-536-715.000": "linear", "592-536-716.000": "linear", "592-536-728.000": "linear", "592-536-731.000": "linear", "592-536-809.000": "linear", "592-536-810.000": "linear", "592-536-814.000": "lump_contract", "592-536-818.000": "linear", "592-536-819.000": "linear", "592-536-819.500": "linear", "592-536-820.000": "linear", "592-536-827.000": "lump_jul1", "592-536-827.200": "lump_jul1", "592-536-861.000": "linear", "592-536-890.000": "linear", "592-536-906.000": "linear", "592-536-910.000": "lump_contract", "592-536-929.000": "linear", "592-536-937.000": "linear", "592-536-939.000": "linear", "592-536-958.000": "linear", "592-536-970.000": "lump_capital", "592-536-970.594": "lump_capital", "592-536-991.000": "lump_debt", "592-536-993.003": "lump_debt", "592-536-994.100": "lump_debt", "592-536-994.200": "lump_debt"}, "lines": [{"gl": "101-000-401.000", "desc": "Property Taxes - Operating", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 2054022, "bud": 2111849, "ytd": 1789227, "curveKey": "prop_tax", "hist": [2096423, 2188024, 2334016, 1985661, 2054022]}, {"gl": "101-000-401.001", "desc": "Property Taxes - Operating Voted 2015", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 520715, "bud": 541451, "ytd": 458732, "curveKey": "prop_tax", "hist": [0, 0, 0, 501547, 520715]}, {"gl": "101-000-402.002", "desc": "Property Taxes - Police Pension Millage", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 276727, "bud": 284203, "ytd": 242280, "curveKey": "prop_tax", "hist": [225126, 233764, 249918, 267043, 276727]}, {"gl": "101-000-402.003", "desc": "Property Taxes - Community Promo", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 48377, "bud": 47714, "ytd": 40420, "curveKey": "prop_tax", "hist": null}, {"gl": "101-000-410.500", "desc": "Delinquent Tax Collection", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 929, "bud": 12500, "ytd": 2252, "curveKey": "lump_grant", "hist": null}, {"gl": "101-000-439.000", "desc": "Marijuana Tax", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 108034, "bud": 50000, "ytd": 0, "curveKey": "lump_grant", "hist": [0, 51851, 59415, 116457, 108034]}, {"gl": "101-000-445.000", "desc": "Interest on Taxes", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 10951, "bud": 7500, "ytd": 2069, "curveKey": "linear", "hist": null}, {"gl": "101-000-447.000", "desc": "Property Tax Admin Fee", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 102664, "bud": 102250, "ytd": 88575, "curveKey": "prop_tax", "hist": null}, {"gl": "101-000-476.000", "desc": "Landlord Licenses", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 1925, "bud": 750, "ytd": 3450, "curveKey": "linear", "hist": null}, {"gl": "101-000-477.000", "desc": "Cable Franchise and PEG Fees", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 30517, "bud": 25000, "ytd": 7035, "curveKey": "cable_peg", "hist": null}, {"gl": "101-000-478.000", "desc": "Building Permits", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 172953, "bud": 85000, "ytd": 104960, "curveKey": "bldg_permits", "hist": [128280, 127511, 119217, 98952, 172953]}, {"gl": "101-000-479.000", "desc": "Plumbing and Mechanical Permits", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 22320, "bud": 17000, "ytd": 15500, "curveKey": "bldg_permits", "hist": null}, {"gl": "101-000-480.000", "desc": "Liquor License Fee Revenue", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 6031, "bud": 800, "ytd": 468, "curveKey": "linear", "hist": null}, {"gl": "101-000-485.000", "desc": "Dog Licenses", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 707, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-000-522.000", "desc": "CDBG", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 7120, "bud": 5000, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "101-000-543.000", "desc": "302 Training Funds", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 2417, "bud": 1000, "ytd": 1282, "curveKey": "lump_grant", "hist": null}, {"gl": "101-000-543.001", "desc": "State Grants - Public Safety", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 4296, "bud": 0, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "101-000-569.000", "desc": "State Grants", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 9540, "bud": 0, "ytd": 63, "curveKey": "lump_grant", "hist": null}, {"gl": "101-000-573.000", "desc": "Local Community Stabilization", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 7051, "bud": 3000, "ytd": 677, "curveKey": "lump_grant", "hist": null}, {"gl": "101-000-576.500", "desc": "Sales Taxes - Statutory", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 59832, "bud": 59831, "ytd": 9432, "curveKey": "state_sales", "hist": [57915, 53393, 55005, 56592, 59832]}, {"gl": "101-000-576.750", "desc": "Sales Taxes - Constitutional", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 267945, "bud": 273279, "ytd": 63253, "curveKey": "state_sales", "hist": [275715, 282866, 289612, 286352, 267945]}, {"gl": "101-000-607.000", "desc": "NSF Fees", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 240, "bud": 400, "ytd": 150, "curveKey": "linear", "hist": null}, {"gl": "101-000-608.000", "desc": "Registration Fees", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 9075, "bud": 4500, "ytd": 3730, "curveKey": "linear", "hist": null}, {"gl": "101-000-609.000", "desc": "Administrative Fees", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 28988, "bud": 15000, "ytd": 11590, "curveKey": "linear", "hist": null}, {"gl": "101-000-627.000", "desc": "Administrative Charges", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 100256, "bud": 101785, "ytd": 101785, "curveKey": "lump_jul1", "hist": null}, {"gl": "101-000-627.100", "desc": "Charges for Services - Personnel", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 17012, "bud": 17471, "ytd": 17471, "curveKey": "lump_jul1", "hist": null}, {"gl": "101-000-627.200", "desc": "Charges for Services - IT", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 65168, "bud": 67859, "ytd": 67859, "curveKey": "lump_jul1", "hist": null}, {"gl": "101-000-635.000", "desc": "Copying Charges", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 131, "bud": 50, "ytd": 280, "curveKey": "linear", "hist": null}, {"gl": "101-000-637.000", "desc": "Zoning Board of Appeals Fees", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 0, "bud": 0, "ytd": 800, "curveKey": "linear", "hist": null}, {"gl": "101-000-641.100", "desc": "Election Reimbursement", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 120, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-000-651.208", "desc": "Admission - Dog Park", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 3300, "bud": 3000, "ytd": 1340, "curveKey": "dog_park", "hist": null}, {"gl": "101-000-653.000", "desc": "Registration Program Fees", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 199458, "bud": 150000, "ytd": 40450, "curveKey": "rec_reg", "hist": [100935, 119309, 148639, 154123, 199458]}, {"gl": "101-000-656.000", "desc": "Municipal Fines", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 68712, "bud": 35000, "ytd": 40329, "curveKey": "linear", "hist": [85291, 34891, 67559, 39505, 68712]}, {"gl": "101-000-657.000", "desc": "District Court Fines", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 38845, "bud": 30000, "ytd": 23133, "curveKey": "linear", "hist": [40816, 25495, 33253, 43191, 38845]}, {"gl": "101-000-665.000", "desc": "Interest & Dividend Income", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 128891, "bud": 60000, "ytd": 43934, "curveKey": "linear", "hist": [4391, 20489, 118637, 133360, 128891]}, {"gl": "101-000-667.000", "desc": "4 Ridge Rental", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 26742, "bud": 17500, "ytd": 10460, "curveKey": "linear", "hist": [18695, 17830, 20143, 29042, 26742]}, {"gl": "101-000-675.000", "desc": "Contributions & Donations", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 5000, "bud": 0, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "101-000-675.001", "desc": "Miscellaneous Other Revenues", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 63053, "bud": 22500, "ytd": 26670, "curveKey": "linear", "hist": null}, {"gl": "101-000-675.002", "desc": "MERS Forfeitures", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 17157, "bud": 0, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "101-000-679.300", "desc": "Refunds & Rebates - Public Safety", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 0, "bud": 250, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-000-696.000", "desc": "Bond & Insurance Recoveries", "fund": "101", "fundName": "General Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 38928, "bud": 1500, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "101-101-715.000", "desc": "Worker's Compensation", "fund": "101", "fundName": "General Fund", "dept": "101", "deptName": "Mayor & Commission", "type": "exp", "fy26": 103, "bud": 50, "ytd": 51, "curveKey": "linear", "hist": null}, {"gl": "101-101-955.000", "desc": "Miscellaneous Expenses", "fund": "101", "fundName": "General Fund", "dept": "101", "deptName": "Mayor & Commission", "type": "exp", "fy26": 6758, "bud": 7500, "ytd": 689, "curveKey": "linear", "hist": null}, {"gl": "101-101-956.000", "desc": "Conferences and Workshops", "fund": "101", "fundName": "General Fund", "dept": "101", "deptName": "Mayor & Commission", "type": "exp", "fy26": 372, "bud": 1000, "ytd": 1316, "curveKey": "linear", "hist": null}, {"gl": "101-101-958.000", "desc": "Memberships and Dues", "fund": "101", "fundName": "General Fund", "dept": "101", "deptName": "Mayor & Commission", "type": "exp", "fy26": 5211, "bud": 9000, "ytd": 4132, "curveKey": "linear", "hist": null}, {"gl": "101-172-702.000", "desc": "Administration Wages", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 173893, "bud": 167420, "ytd": 70772, "curveKey": "linear", "hist": null}, {"gl": "101-172-711.000", "desc": "Social Security & Medicare", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 13572, "bud": 12459, "ytd": 5701, "curveKey": "linear", "hist": null}, {"gl": "101-172-712.000", "desc": "Medical Insurance", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 25055, "bud": 28305, "ytd": 11143, "curveKey": "linear", "hist": null}, {"gl": "101-172-712.001", "desc": "Medical Insurance - Employee Cont.", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": -2503, "bud": 0, "ytd": -1134, "curveKey": "linear", "hist": null}, {"gl": "101-172-712.003", "desc": "Medical Insurance - Retirees", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 5676, "bud": 6294, "ytd": 2383, "curveKey": "linear", "hist": null}, {"gl": "101-172-712.004", "desc": "Medical Insurance - Retiree Cont.", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": -519, "bud": -629, "ytd": -820, "curveKey": "linear", "hist": null}, {"gl": "101-172-712.005", "desc": "Medical Insurance - HSA", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 3800, "bud": 3800, "ytd": 1900, "curveKey": "lump_hsa", "hist": null}, {"gl": "101-172-713.000", "desc": "Life Insurance", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 792, "bud": 850, "ytd": 399, "curveKey": "linear", "hist": null}, {"gl": "101-172-714.003", "desc": "Retirement - DB (Retirees)", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 80592, "bud": 80500, "ytd": 27532, "curveKey": "linear", "hist": null}, {"gl": "101-172-714.500", "desc": "Retirement - DC (Active Employees)", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 30121, "bud": 30136, "ytd": 15108, "curveKey": "linear", "hist": null}, {"gl": "101-172-715.000", "desc": "Worker's Compensation", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 126, "bud": 125, "ytd": 63, "curveKey": "linear", "hist": null}, {"gl": "101-172-716.000", "desc": "Unemployment Compensation", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 25, "bud": 25, "ytd": 8, "curveKey": "linear", "hist": null}, {"gl": "101-172-724.000", "desc": "Automobile Allowance", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 6358, "bud": 7200, "ytd": 3046, "curveKey": "linear", "hist": null}, {"gl": "101-172-790.000", "desc": "Books & Periodicals", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 744, "bud": 1250, "ytd": 648, "curveKey": "linear", "hist": null}, {"gl": "101-172-956.000", "desc": "Conferences and Workshops", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 1159, "bud": 750, "ytd": 125, "curveKey": "linear", "hist": null}, {"gl": "101-172-958.000", "desc": "Memberships and Dues", "fund": "101", "fundName": "General Fund", "dept": "172", "deptName": "City Manager", "type": "exp", "fy26": 1976, "bud": 2000, "ytd": 960, "curveKey": "linear", "hist": null}, {"gl": "101-215-702.000", "desc": "Administration Wages", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 101837, "bud": 102180, "ytd": 43037, "curveKey": "linear", "hist": null}, {"gl": "101-215-711.000", "desc": "Social Security & Medicare", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 7210, "bud": 7256, "ytd": 3047, "curveKey": "linear", "hist": null}, {"gl": "101-215-712.000", "desc": "Medical Insurance", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 17991, "bud": 20437, "ytd": 8047, "curveKey": "linear", "hist": null}, {"gl": "101-215-712.001", "desc": "Medical Insurance - Employee Cont.", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": -1798, "bud": -2044, "ytd": -893, "curveKey": "linear", "hist": null}, {"gl": "101-215-712.002", "desc": "Retirement - HCSP", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 2674, "bud": 2863, "ytd": 1217, "curveKey": "linear", "hist": null}, {"gl": "101-215-712.003", "desc": "Medical Insurance - Retirees", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 21847, "bud": 23535, "ytd": 9787, "curveKey": "linear", "hist": null}, {"gl": "101-215-712.004", "desc": "Medical Insurance - Retiree Cont.", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 0, "bud": -2354, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-215-712.005", "desc": "Medical Insurance - HSA", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 3800, "bud": 3800, "ytd": 1900, "curveKey": "lump_hsa", "hist": null}, {"gl": "101-215-712.006", "desc": "Medical Insurance - HSA (Retirees)", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 3800, "bud": 3800, "ytd": 1900, "curveKey": "lump_hsa", "hist": null}, {"gl": "101-215-713.000", "desc": "Life Insurance", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 715, "bud": 195, "ytd": 237, "curveKey": "linear", "hist": null}, {"gl": "101-215-714.000", "desc": "Retirement - DB (Active Employees)", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 7860, "bud": 8491, "ytd": 3107, "curveKey": "linear", "hist": null}, {"gl": "101-215-714.003", "desc": "Retirement - DB (Retirees)", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 21518, "bud": 22500, "ytd": 7407, "curveKey": "linear", "hist": null}, {"gl": "101-215-715.000", "desc": "Worker's Compensation", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 294, "bud": 260, "ytd": 147, "curveKey": "linear", "hist": null}, {"gl": "101-215-716.000", "desc": "Unemployment Compensation", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 14, "bud": 30, "ytd": 5, "curveKey": "linear", "hist": null}, {"gl": "101-215-724.000", "desc": "Automobile Allowance", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 0, "bud": 300, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-215-728.000", "desc": "Postage", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 6, "bud": 750, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-215-731.000", "desc": "Operating Supplies", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 0, "bud": 500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-215-956.000", "desc": "Conferences and Workshops", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 0, "bud": 750, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-215-958.000", "desc": "Memberships and Dues", "fund": "101", "fundName": "General Fund", "dept": "215", "deptName": "City Clerk", "type": "exp", "fy26": 100, "bud": 300, "ytd": 100, "curveKey": "linear", "hist": null}, {"gl": "101-228-809.000", "desc": "Contractual Services", "fund": "101", "fundName": "General Fund", "dept": "228", "deptName": "Information Technology", "type": "exp", "fy26": 46974, "bud": 30000, "ytd": 11830, "curveKey": "linear", "hist": null}, {"gl": "101-228-851.000", "desc": "Communications", "fund": "101", "fundName": "General Fund", "dept": "228", "deptName": "Information Technology", "type": "exp", "fy26": 20653, "bud": 18000, "ytd": 9090, "curveKey": "linear", "hist": null}, {"gl": "101-228-928.000", "desc": "Software Maintenance", "fund": "101", "fundName": "General Fund", "dept": "228", "deptName": "Information Technology", "type": "exp", "fy26": 12670, "bud": 12500, "ytd": 8440, "curveKey": "linear", "hist": null}, {"gl": "101-228-970.000", "desc": "Capital Outlay", "fund": "101", "fundName": "General Fund", "dept": "228", "deptName": "Information Technology", "type": "exp", "fy26": 13276, "bud": 12500, "ytd": 0, "curveKey": "lump_capital", "hist": null}, {"gl": "101-228-983.000", "desc": "Leased Assets", "fund": "101", "fundName": "General Fund", "dept": "228", "deptName": "Information Technology", "type": "exp", "fy26": 10158, "bud": 12000, "ytd": 4523, "curveKey": "linear", "hist": null}, {"gl": "101-248-727.000", "desc": "Office Supplies", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 4259, "bud": 3000, "ytd": 289, "curveKey": "linear", "hist": null}, {"gl": "101-248-728.000", "desc": "Postage", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 5427, "bud": 3000, "ytd": 2185, "curveKey": "linear", "hist": null}, {"gl": "101-248-731.000", "desc": "Operating Supplies", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 2387, "bud": 2000, "ytd": 3804, "curveKey": "linear", "hist": null}, {"gl": "101-248-733.000", "desc": "Janitorial Supplies", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 185, "bud": 500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-248-734.000", "desc": "Building Maintenance Supplies", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 33, "bud": 200, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-248-803.000", "desc": "Janitorial Contract", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 4867, "bud": 5000, "ytd": 1300, "curveKey": "linear", "hist": null}, {"gl": "101-248-809.000", "desc": "Contractual Services", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 20152, "bud": 10000, "ytd": 5491, "curveKey": "linear", "hist": null}, {"gl": "101-248-809.002", "desc": "Payroll Administration", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 14030, "bud": 13500, "ytd": 6322, "curveKey": "linear", "hist": null}, {"gl": "101-248-880.000", "desc": "Community Promotion", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 24742, "bud": 27500, "ytd": 8378, "curveKey": "linear", "hist": null}, {"gl": "101-248-900.000", "desc": "Printing & Publishing", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 4686, "bud": 7500, "ytd": 696, "curveKey": "linear", "hist": null}, {"gl": "101-248-910.000", "desc": "Insurance & Bonds", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 70766, "bud": 71000, "ytd": 18914, "curveKey": "lump_contract", "hist": null}, {"gl": "101-248-920.000", "desc": "Public Utilities", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 15448, "bud": 10000, "ytd": 5450, "curveKey": "linear", "hist": null}, {"gl": "101-248-931.000", "desc": "Building Maintenance", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 6081, "bud": 6000, "ytd": 5350, "curveKey": "linear", "hist": null}, {"gl": "101-248-955.000", "desc": "Miscellaneous Expenses", "fund": "101", "fundName": "General Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 3506, "bud": 4000, "ytd": 1694, "curveKey": "linear", "hist": null}, {"gl": "101-249-809.000", "desc": "Contractual Services", "fund": "101", "fundName": "General Fund", "dept": "249", "deptName": "Cable TV", "type": "exp", "fy26": 3472, "bud": 3250, "ytd": 1295, "curveKey": "linear", "hist": null}, {"gl": "101-253-714.003", "desc": "Retirement - DB (Retirees)", "fund": "101", "fundName": "General Fund", "dept": "253", "deptName": "City Treasurer", "type": "exp", "fy26": 43036, "bud": 42500, "ytd": 14813, "curveKey": "linear", "hist": null}, {"gl": "101-253-801.000", "desc": "Audit Contract", "fund": "101", "fundName": "General Fund", "dept": "253", "deptName": "City Treasurer", "type": "exp", "fy26": 26870, "bud": 31500, "ytd": 27992, "curveKey": "lump_contract", "hist": null}, {"gl": "101-253-809.001", "desc": "Accounting Services", "fund": "101", "fundName": "General Fund", "dept": "253", "deptName": "City Treasurer", "type": "exp", "fy26": 73788, "bud": 77500, "ytd": 30795, "curveKey": "linear", "hist": null}, {"gl": "101-253-890.000", "desc": "Service Charges", "fund": "101", "fundName": "General Fund", "dept": "253", "deptName": "City Treasurer", "type": "exp", "fy26": 5266, "bud": 3500, "ytd": 1816, "curveKey": "linear", "hist": null}, {"gl": "101-253-954.000", "desc": "Overage/shortage", "fund": "101", "fundName": "General Fund", "dept": "253", "deptName": "City Treasurer", "type": "exp", "fy26": 0, "bud": 50, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-253-955.000", "desc": "Miscellaneous Expenses", "fund": "101", "fundName": "General Fund", "dept": "253", "deptName": "City Treasurer", "type": "exp", "fy26": 168, "bud": 200, "ytd": 203, "curveKey": "linear", "hist": null}, {"gl": "101-253-960.100", "desc": "Credit Card Service Charge", "fund": "101", "fundName": "General Fund", "dept": "253", "deptName": "City Treasurer", "type": "exp", "fy26": 2005, "bud": 50, "ytd": 926, "curveKey": "linear", "hist": null}, {"gl": "101-257-702.000", "desc": "Administration Wages", "fund": "101", "fundName": "General Fund", "dept": "257", "deptName": "Assessing", "type": "exp", "fy26": 0, "bud": 750, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-257-711.000", "desc": "Social Security & Medicare", "fund": "101", "fundName": "General Fund", "dept": "257", "deptName": "Assessing", "type": "exp", "fy26": 0, "bud": 55, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-257-728.000", "desc": "Postage", "fund": "101", "fundName": "General Fund", "dept": "257", "deptName": "Assessing", "type": "exp", "fy26": 803, "bud": 500, "ytd": 377, "curveKey": "linear", "hist": null}, {"gl": "101-257-804.000", "desc": "County Assessor Fees", "fund": "101", "fundName": "General Fund", "dept": "257", "deptName": "Assessing", "type": "exp", "fy26": 43363, "bud": 45188, "ytd": 11062, "curveKey": "lump_contract", "hist": null}, {"gl": "101-257-901.000", "desc": "Printing Tax Bills", "fund": "101", "fundName": "General Fund", "dept": "257", "deptName": "Assessing", "type": "exp", "fy26": 627, "bud": 1750, "ytd": 417, "curveKey": "linear", "hist": null}, {"gl": "101-257-956.000", "desc": "Conferences and Workshops", "fund": "101", "fundName": "General Fund", "dept": "257", "deptName": "Assessing", "type": "exp", "fy26": 0, "bud": 20, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-262-704.000", "desc": "Part-Time Wages", "fund": "101", "fundName": "General Fund", "dept": "262", "deptName": "Elections", "type": "exp", "fy26": 1665, "bud": 3250, "ytd": 3690, "curveKey": "lump_contract", "hist": null}, {"gl": "101-262-711.000", "desc": "Social Security & Medicare", "fund": "101", "fundName": "General Fund", "dept": "262", "deptName": "Elections", "type": "exp", "fy26": 0, "bud": 30, "ytd": 0, "curveKey": "lump_contract", "hist": null}, {"gl": "101-262-715.000", "desc": "Worker's Compensation", "fund": "101", "fundName": "General Fund", "dept": "262", "deptName": "Elections", "type": "exp", "fy26": 27, "bud": 10, "ytd": 13, "curveKey": "lump_contract", "hist": null}, {"gl": "101-262-728.000", "desc": "Postage", "fund": "101", "fundName": "General Fund", "dept": "262", "deptName": "Elections", "type": "exp", "fy26": 990, "bud": 2500, "ytd": 0, "curveKey": "lump_contract", "hist": null}, {"gl": "101-262-731.000", "desc": "Operating Supplies", "fund": "101", "fundName": "General Fund", "dept": "262", "deptName": "Elections", "type": "exp", "fy26": 2793, "bud": 3000, "ytd": 3025, "curveKey": "lump_contract", "hist": null}, {"gl": "101-262-809.000", "desc": "Contractual Services", "fund": "101", "fundName": "General Fund", "dept": "262", "deptName": "Elections", "type": "exp", "fy26": 2584, "bud": 2750, "ytd": 913, "curveKey": "lump_contract", "hist": null}, {"gl": "101-262-900.000", "desc": "Printing & Publishing", "fund": "101", "fundName": "General Fund", "dept": "262", "deptName": "Elections", "type": "exp", "fy26": 1968, "bud": 2000, "ytd": 1780, "curveKey": "lump_contract", "hist": null}, {"gl": "101-262-970.000", "desc": "Capital Outlay", "fund": "101", "fundName": "General Fund", "dept": "262", "deptName": "Elections", "type": "exp", "fy26": 0, "bud": 500, "ytd": 450, "curveKey": "lump_capital", "hist": null}, {"gl": "101-266-815.000", "desc": "City Attorney Services", "fund": "101", "fundName": "General Fund", "dept": "266", "deptName": "City Attorney", "type": "exp", "fy26": 9167, "bud": 20000, "ytd": 2240, "curveKey": "linear", "hist": null}, {"gl": "101-266-815.250", "desc": "Court Prosecutions", "fund": "101", "fundName": "General Fund", "dept": "266", "deptName": "City Attorney", "type": "exp", "fy26": 16080, "bud": 17000, "ytd": 5960, "curveKey": "linear", "hist": null}, {"gl": "101-266-815.500", "desc": "Labor Relations Attorney", "fund": "101", "fundName": "General Fund", "dept": "266", "deptName": "City Attorney", "type": "exp", "fy26": 0, "bud": 500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-301-702.000", "desc": "Administration Wages", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 117918, "bud": 118779, "ytd": 46353, "curveKey": "linear", "hist": [87100, 92294, 108893, 110848, 117918]}, {"gl": "101-301-703.000", "desc": "Overtime", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 44998, "bud": 36000, "ytd": 16469, "curveKey": "police_ot", "hist": [37899, 61011, 64198, 60296, 44998]}, {"gl": "101-301-704.000", "desc": "Part-Time Wages", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 23806, "bud": 19000, "ytd": 9418, "curveKey": "linear", "hist": [9150, 3948, 28821, 57600, 23806]}, {"gl": "101-301-705.000", "desc": "Full Time Wages", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 509637, "bud": 553605, "ytd": 212982, "curveKey": "linear", "hist": [401552, 437535, 424418, 393046, 509637]}, {"gl": "101-301-711.000", "desc": "Social Security & Medicare", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 43489, "bud": 45488, "ytd": 18000, "curveKey": "linear", "hist": null}, {"gl": "101-301-712.000", "desc": "Medical Insurance", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 101034, "bud": 111250, "ytd": 44483, "curveKey": "linear", "hist": [85472, 92499, 67627, 67600, 101034]}, {"gl": "101-301-712.001", "desc": "Medical Insurance - Employee Cont.", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": -10436, "bud": -11125, "ytd": -4046, "curveKey": "linear", "hist": null}, {"gl": "101-301-712.002", "desc": "Retirement - HCSP", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 16740, "bud": 15970, "ytd": 5540, "curveKey": "linear", "hist": null}, {"gl": "101-301-712.003", "desc": "Medical Insurance - Retirees", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 138472, "bud": 130000, "ytd": 51634, "curveKey": "linear", "hist": [72607, 74972, 91866, 132326, 138472]}, {"gl": "101-301-712.004", "desc": "Medical Insurance - Retiree Cont.", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": -15431, "bud": -13000, "ytd": -22219, "curveKey": "linear", "hist": null}, {"gl": "101-301-712.005", "desc": "Medical Insurance - HSA", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 13300, "bud": 13300, "ytd": 6650, "curveKey": "lump_hsa", "hist": null}, {"gl": "101-301-712.006", "desc": "Medical Insurance - HSA (Retirees)", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 13300, "bud": 11400, "ytd": 5700, "curveKey": "lump_hsa", "hist": null}, {"gl": "101-301-713.000", "desc": "Life Insurance", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 4911, "bud": 3500, "ytd": 2975, "curveKey": "linear", "hist": null}, {"gl": "101-301-714.000", "desc": "Retirement - DB (Active Employees)", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 54934, "bud": 46300, "ytd": 19443, "curveKey": "linear", "hist": [93634, 110261, 80737, 57118, 54934]}, {"gl": "101-301-714.003", "desc": "Retirement - DB (Retirees)", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 239102, "bud": 245000, "ytd": 78583, "curveKey": "linear", "hist": [272790, 306411, 335014, 357977, 239102]}, {"gl": "101-301-714.500", "desc": "Retirement - DC (Active Employees)", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 13838, "bud": 12214, "ytd": 5586, "curveKey": "linear", "hist": null}, {"gl": "101-301-715.000", "desc": "Worker's Compensation", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 13974, "bud": 14500, "ytd": 6996, "curveKey": "linear", "hist": null}, {"gl": "101-301-716.000", "desc": "Unemployment Compensation", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 103, "bud": 100, "ytd": 35, "curveKey": "linear", "hist": null}, {"gl": "101-301-718.000", "desc": "Uniform Allowance", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 4379, "bud": 7500, "ytd": 1927, "curveKey": "linear", "hist": null}, {"gl": "101-301-718.100", "desc": "Uniform Cleaning Allowance", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 8625, "bud": 8750, "ytd": 5625, "curveKey": "police_clean", "hist": null}, {"gl": "101-301-718.200", "desc": "Firearm Allowance", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 1915, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-301-720.000", "desc": "Tuition, Training and Education", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 5573, "bud": 2500, "ytd": 6287, "curveKey": "linear", "hist": [2477, 2098, 1710, 3282, 5573]}, {"gl": "101-301-720.500", "desc": "302 Training Funds", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 5396, "bud": 650, "ytd": 475, "curveKey": "linear", "hist": null}, {"gl": "101-301-724.000", "desc": "Automobile Allowance", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 0, "bud": 0, "ytd": 1454, "curveKey": "linear", "hist": null}, {"gl": "101-301-727.000", "desc": "Office Supplies", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 361, "bud": 1250, "ytd": 108, "curveKey": "linear", "hist": null}, {"gl": "101-301-731.000", "desc": "Operating Supplies", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 16335, "bud": 19000, "ytd": 3821, "curveKey": "linear", "hist": [18436, 22388, 16873, 11426, 16335]}, {"gl": "101-301-751.000", "desc": "Gas & Oil", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 9342, "bud": 15000, "ytd": 3876, "curveKey": "linear", "hist": [25827, 24035, 22312, 19199, 9342]}, {"gl": "101-301-803.000", "desc": "Janitorial Contract", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 4591, "bud": 3000, "ytd": 1300, "curveKey": "linear", "hist": null}, {"gl": "101-301-809.000", "desc": "Contractual Services", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 32207, "bud": 20000, "ytd": 9892, "curveKey": "linear", "hist": [0, 135, 40076, 22041, 32207]}, {"gl": "101-301-809.200", "desc": "Clemis/LEIN Services", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 10259, "bud": 12500, "ytd": 2758, "curveKey": "linear", "hist": null}, {"gl": "101-301-809.911", "desc": "Dispatch Contract", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 39000, "bud": 41350, "ytd": 0, "curveKey": "lump_contract", "hist": [39000, 29250, 48750, 39000, 39000]}, {"gl": "101-301-827.200", "desc": "Charges for Services - IT", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 9205, "bud": 9000, "ytd": 10285, "curveKey": "lump_jul1", "hist": null}, {"gl": "101-301-929.000", "desc": "Equipment Maintenance", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 3710, "bud": 1250, "ytd": 896, "curveKey": "linear", "hist": null}, {"gl": "101-301-930.000", "desc": "Vehicle Maintenance", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 13986, "bud": 12500, "ytd": 3822, "curveKey": "linear", "hist": [10854, 10431, 14827, 11413, 13986]}, {"gl": "101-301-955.000", "desc": "Miscellaneous Expenses", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 421, "bud": 3000, "ytd": 486, "curveKey": "linear", "hist": null}, {"gl": "101-301-956.000", "desc": "Conferences and Workshops", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 2260, "bud": 1500, "ytd": 1297, "curveKey": "linear", "hist": null}, {"gl": "101-301-958.000", "desc": "Memberships and Dues", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 500, "bud": 500, "ytd": 30, "curveKey": "linear", "hist": null}, {"gl": "101-301-970.000", "desc": "Capital Outlay", "fund": "101", "fundName": "General Fund", "dept": "301", "deptName": "Police Services", "type": "exp", "fy26": 6421, "bud": 12785, "ytd": 7042, "curveKey": "lump_capital", "hist": null}, {"gl": "101-336-802.000", "desc": "Fire Services Contract", "fund": "101", "fundName": "General Fund", "dept": "336", "deptName": "Fire/Rescue", "type": "exp", "fy26": 352365, "bud": 340224, "ytd": 173298, "curveKey": "linear", "hist": null}, {"gl": "101-371-702.000", "desc": "Administration Wages", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 20000, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-371-711.000", "desc": "Social Security & Medicare", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 1530, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-371-715.000", "desc": "Worker's Compensation", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 38, "bud": 30, "ytd": 19, "curveKey": "linear", "hist": null}, {"gl": "101-371-809.000", "desc": "Contractual Services", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 18118, "bud": 15000, "ytd": 538, "curveKey": "linear", "hist": null}, {"gl": "101-371-811.000", "desc": "Electrical Inspector Fees", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 13609, "bud": 12100, "ytd": 5671, "curveKey": "linear", "hist": null}, {"gl": "101-371-812.000", "desc": "Mechanical Inspector Fees", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 13609, "bud": 12250, "ytd": 5671, "curveKey": "linear", "hist": null}, {"gl": "101-371-813.000", "desc": "Building Inspector Fees", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 35029, "bud": 39330, "ytd": 14434, "curveKey": "linear", "hist": null}, {"gl": "101-371-827.100", "desc": "Charges for Services - Personnel", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 17012, "bud": 17471, "ytd": 17471, "curveKey": "lump_jul1", "hist": null}, {"gl": "101-371-827.200", "desc": "Charges for Services - IT", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 13375, "bud": 13736, "ytd": 13736, "curveKey": "lump_jul1", "hist": null}, {"gl": "101-371-955.000", "desc": "Miscellaneous Expenses", "fund": "101", "fundName": "General Fund", "dept": "371", "deptName": "Building Department", "type": "exp", "fy26": 24, "bud": 500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-441-702.000", "desc": "Administration Wages", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 41557, "bud": 30250, "ytd": 11969, "curveKey": "linear", "hist": null}, {"gl": "101-441-711.000", "desc": "Social Security & Medicare", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 3311, "bud": 2261, "ytd": 963, "curveKey": "linear", "hist": null}, {"gl": "101-441-712.000", "desc": "Medical Insurance", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 1382, "bud": 1800, "ytd": 1540, "curveKey": "linear", "hist": null}, {"gl": "101-441-712.001", "desc": "Medical Insurance - Employee Cont.", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": -29, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-441-712.003", "desc": "Medical Insurance - Retirees", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 2838, "bud": 2750, "ytd": 1192, "curveKey": "linear", "hist": null}, {"gl": "101-441-712.004", "desc": "Medical Insurance - Retiree Cont.", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": -519, "bud": -275, "ytd": -820, "curveKey": "linear", "hist": null}, {"gl": "101-441-713.000", "desc": "Life Insurance", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 359, "bud": 300, "ytd": 170, "curveKey": "linear", "hist": null}, {"gl": "101-441-714.000", "desc": "Retirement - DB (Active Employees)", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 3246, "bud": 3347, "ytd": 1156, "curveKey": "linear", "hist": null}, {"gl": "101-441-714.003", "desc": "Retirement - DB (Retirees)", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 19590, "bud": 15000, "ytd": 610, "curveKey": "linear", "hist": null}, {"gl": "101-441-714.500", "desc": "Retirement - DC (Active Employees)", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 34, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-441-715.000", "desc": "Worker's Compensation", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 19, "bud": 20, "ytd": 9, "curveKey": "linear", "hist": null}, {"gl": "101-441-716.000", "desc": "Unemployment Compensation", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 12, "bud": 0, "ytd": 4, "curveKey": "linear", "hist": null}, {"gl": "101-441-731.000", "desc": "Operating Supplies", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 17428, "bud": 19324, "ytd": 9551, "curveKey": "linear", "hist": null}, {"gl": "101-441-810.000", "desc": "Public Works Contract", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 205989, "bud": 218916, "ytd": 109074, "curveKey": "linear", "hist": null}, {"gl": "101-441-920.000", "desc": "Public Utilities", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 12278, "bud": 11476, "ytd": 3269, "curveKey": "linear", "hist": null}, {"gl": "101-441-931.000", "desc": "Building Maintenance", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 1481, "bud": 5000, "ytd": 735, "curveKey": "linear", "hist": null}, {"gl": "101-441-955.000", "desc": "Miscellaneous Expenses", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 236, "bud": 1000, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-441-958.000", "desc": "Memberships and Dues", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 150, "bud": 50, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-441-970.000", "desc": "Capital Outlay", "fund": "101", "fundName": "General Fund", "dept": "441", "deptName": "Public Works", "type": "exp", "fy26": 10777, "bud": 12500, "ytd": 0, "curveKey": "lump_capital", "hist": null}, {"gl": "101-448-921.000", "desc": "Streetlighting", "fund": "101", "fundName": "General Fund", "dept": "448", "deptName": "Street Lighting", "type": "exp", "fy26": 64059, "bud": 62000, "ytd": 21577, "curveKey": "linear", "hist": null}, {"gl": "101-750-702.000", "desc": "Administration Wages", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 128999, "bud": 141450, "ytd": 50159, "curveKey": "linear", "hist": [117788, 99193, 114625, 116660, 128999]}, {"gl": "101-750-704.000", "desc": "Part-Time Wages", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 54704, "bud": 63400, "ytd": 25702, "curveKey": "rec_pt_wages", "hist": [24688, 34636, 45339, 46447, 54704]}, {"gl": "101-750-711.000", "desc": "Social Security & Medicare", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 12549, "bud": 15311, "ytd": 7840, "curveKey": "linear", "hist": null}, {"gl": "101-750-712.000", "desc": "Medical Insurance", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 21235, "bud": 22135, "ytd": 9517, "curveKey": "linear", "hist": null}, {"gl": "101-750-712.001", "desc": "Medical Insurance - Employee Cont.", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": -1478, "bud": -2214, "ytd": -665, "curveKey": "linear", "hist": null}, {"gl": "101-750-712.002", "desc": "Retirement - HCSP", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 3398, "bud": 4107, "ytd": 1524, "curveKey": "linear", "hist": null}, {"gl": "101-750-712.005", "desc": "Medical Insurance - HSA", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 5700, "bud": 3600, "ytd": 3800, "curveKey": "lump_hsa", "hist": null}, {"gl": "101-750-713.000", "desc": "Life Insurance", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 1629, "bud": 1650, "ytd": 611, "curveKey": "linear", "hist": null}, {"gl": "101-750-714.000", "desc": "Retirement - DB (Active Employees)", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 13026, "bud": 15500, "ytd": 5147, "curveKey": "linear", "hist": null}, {"gl": "101-750-714.003", "desc": "Retirement - DB (Retirees)", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 43036, "bud": 42500, "ytd": 14813, "curveKey": "linear", "hist": null}, {"gl": "101-750-715.000", "desc": "Worker's Compensation", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 4991, "bud": 5000, "ytd": 2499, "curveKey": "linear", "hist": null}, {"gl": "101-750-716.000", "desc": "Unemployment Compensation", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 26, "bud": 50, "ytd": 9, "curveKey": "linear", "hist": null}, {"gl": "101-750-720.000", "desc": "Tuition, Training and Education", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": -483, "bud": 750, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-750-727.000", "desc": "Office Supplies", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 151, "bud": 750, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-750-728.500", "desc": "Newsletter Delivery", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 2075, "bud": 750, "ytd": 447, "curveKey": "linear", "hist": null}, {"gl": "101-750-729.000", "desc": "Recreation Program Supplies", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 0, "bud": 2000, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-750-730.000", "desc": "Special Program Supplies", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 68643, "bud": 60000, "ytd": 25163, "curveKey": "rec_spec_prog", "hist": [31610, 35326, 47530, 55722, 68643]}, {"gl": "101-750-731.000", "desc": "Operating Supplies", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 12590, "bud": 7000, "ytd": 2743, "curveKey": "linear", "hist": null}, {"gl": "101-750-734.000", "desc": "Building Maintenance Supplies", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 33, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-750-803.000", "desc": "Janitorial Contract", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 21419, "bud": 19500, "ytd": 5853, "curveKey": "linear", "hist": [13396, 16505, 22552, 23644, 21419]}, {"gl": "101-750-803.700", "desc": "Exterminator Service", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 823, "bud": 600, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-750-809.000", "desc": "Contractual Services", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 54723, "bud": 35000, "ytd": 19889, "curveKey": "rec_contract", "hist": [17306, 23364, 34779, 43531, 54723]}, {"gl": "101-750-827.200", "desc": "Charges for Services - IT", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 11176, "bud": 11482, "ytd": 11482, "curveKey": "lump_jul1", "hist": null}, {"gl": "101-750-883.000", "desc": "Sports", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 9279, "bud": 11000, "ytd": 2310, "curveKey": "linear", "hist": [9026, 8390, 10553, 9262, 9279]}, {"gl": "101-750-890.000", "desc": "Service Charges", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 0, "bud": 500, "ytd": 412, "curveKey": "linear", "hist": null}, {"gl": "101-750-920.000", "desc": "Public Utilities", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 19985, "bud": 21500, "ytd": 6401, "curveKey": "linear", "hist": [27950, 37456, 18660, 21850, 19985]}, {"gl": "101-750-929.000", "desc": "Equipment Maintenance", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 0, "bud": 500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-750-931.000", "desc": "Building Maintenance", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 9916, "bud": 15000, "ytd": 2523, "curveKey": "linear", "hist": [7897, 7818, 2324, 73631, 9916]}, {"gl": "101-750-934.000", "desc": "Parks Maintenance", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 20147, "bud": 15000, "ytd": 12992, "curveKey": "rec_parks_maint", "hist": [12245, 27824, 27016, 19044, 20147]}, {"gl": "101-750-955.000", "desc": "Miscellaneous Expenses", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 265, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-750-956.000", "desc": "Conferences and Workshops", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 1030, "bud": 1500, "ytd": 855, "curveKey": "linear", "hist": null}, {"gl": "101-750-958.000", "desc": "Memberships and Dues", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 855, "bud": 750, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "101-750-970.000", "desc": "Capital Outlay", "fund": "101", "fundName": "General Fund", "dept": "750", "deptName": "Recreation", "type": "exp", "fy26": 150, "bud": 0, "ytd": 0, "curveKey": "lump_capital", "hist": null}, {"gl": "101-966-995.211", "desc": "Transfers Out - Art Fund", "fund": "101", "fundName": "General Fund", "dept": "966", "deptName": "Transfers Out", "type": "exp", "fy26": 58000, "bud": 50000, "ytd": 50000, "curveKey": "lump_jul1", "hist": null}, {"gl": "101-966-995.401", "desc": "Transfers Out - Capital Improvement", "fund": "101", "fundName": "General Fund", "dept": "966", "deptName": "Transfers Out", "type": "exp", "fy26": 100000, "bud": 100000, "ytd": 100000, "curveKey": "lump_jul1", "hist": null}, {"gl": "202-000-556.000", "desc": "State Grants (NRF)", "fund": "202", "fundName": "Major Street Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 0, "bud": 0, "ytd": 48430, "curveKey": "lump_grant", "hist": null}, {"gl": "202-000-579.000", "desc": "Act 51 Gas Tax Funding", "fund": "202", "fundName": "Major Street Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 249601, "bud": 256500, "ytd": 79386, "curveKey": "act51", "hist": [223748, 232151, 237230, 248336, 249601]}, {"gl": "202-000-665.000", "desc": "Interest & Dividend Income", "fund": "202", "fundName": "Major Street Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 2773, "bud": 500, "ytd": 2422, "curveKey": "linear", "hist": null}, {"gl": "202-261-827.000", "desc": "Administrative Service Charges", "fund": "202", "fundName": "Major Street Fund", "dept": "261", "deptName": "Administration", "type": "exp", "fy26": 11500, "bud": 11500, "ytd": 11500, "curveKey": "lump_jul1", "hist": null}, {"gl": "202-261-890.000", "desc": "Service Charges", "fund": "202", "fundName": "Major Street Fund", "dept": "261", "deptName": "Administration", "type": "exp", "fy26": 115, "bud": 250, "ytd": 216, "curveKey": "linear", "hist": null}, {"gl": "202-261-955.000", "desc": "Miscellaneous Expenses", "fund": "202", "fundName": "Major Street Fund", "dept": "261", "deptName": "Administration", "type": "exp", "fy26": 0, "bud": 1000, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "202-463-810.000", "desc": "Public Works Contract", "fund": "202", "fundName": "Major Street Fund", "dept": "463", "deptName": "Street Maintenance", "type": "exp", "fy26": 74322, "bud": 40000, "ytd": 502, "curveKey": "linear", "hist": null}, {"gl": "202-474-731.000", "desc": "Operating Supplies", "fund": "202", "fundName": "Major Street Fund", "dept": "474", "deptName": "Traffic Services", "type": "exp", "fy26": 0, "bud": 2000, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "202-474-935.000", "desc": "Traffic Control", "fund": "202", "fundName": "Major Street Fund", "dept": "474", "deptName": "Traffic Services", "type": "exp", "fy26": 0, "bud": 5000, "ytd": 2489, "curveKey": "linear", "hist": null}, {"gl": "202-478-731.000", "desc": "Operating Supplies (Salt)", "fund": "202", "fundName": "Major Street Fund", "dept": "478", "deptName": "Winter Services", "type": "exp", "fy26": 8336, "bud": 7500, "ytd": 4589, "curveKey": "winter_salt", "hist": null}, {"gl": "202-478-810.000", "desc": "Public Works Contract (Plowing)", "fund": "202", "fundName": "Major Street Fund", "dept": "478", "deptName": "Winter Services", "type": "exp", "fy26": 30600, "bud": 32500, "ytd": 6120, "curveKey": "winter_plow", "hist": null}, {"gl": "202-902-970.446", "desc": "Capital Outlay - Streets & Alleys", "fund": "202", "fundName": "Major Street Fund", "dept": "902", "deptName": "Capital Assets", "type": "exp", "fy26": 27068, "bud": 60000, "ytd": 57700, "curveKey": "lump_capital", "hist": null}, {"gl": "202-966-995.203", "desc": "Transfers Out - Local Streets", "fund": "202", "fundName": "Major Street Fund", "dept": "966", "deptName": "Transfers Out", "type": "exp", "fy26": 70000, "bud": 70000, "ytd": 70000, "curveKey": "lump_jul1", "hist": null}, {"gl": "203-000-556.000", "desc": "State Grants (NRF)", "fund": "203", "fundName": "Local Street Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 0, "bud": 0, "ytd": 16495, "curveKey": "lump_grant", "hist": null}, {"gl": "203-000-574.048", "desc": "METRO Act", "fund": "203", "fundName": "Local Street Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 11033, "bud": 7500, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "203-000-579.000", "desc": "Act 51 Gas Tax Funding", "fund": "203", "fundName": "Local Street Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 84981, "bud": 85504, "ytd": 27039, "curveKey": "act51", "hist": null}, {"gl": "203-000-665.000", "desc": "Interest & Dividend Income", "fund": "203", "fundName": "Local Street Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 5994, "bud": 500, "ytd": 2842, "curveKey": "linear", "hist": null}, {"gl": "203-000-699.202", "desc": "Transfers In - Major Streets", "fund": "203", "fundName": "Local Street Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 70000, "bud": 70000, "ytd": 70000, "curveKey": "lump_jul1", "hist": null}, {"gl": "203-463-731.000", "desc": "Operating Supplies", "fund": "203", "fundName": "Local Street Fund", "dept": "463", "deptName": "Street Maintenance", "type": "exp", "fy26": 0, "bud": 500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "203-463-810.000", "desc": "Public Works Contract", "fund": "203", "fundName": "Local Street Fund", "dept": "463", "deptName": "Street Maintenance", "type": "exp", "fy26": 41224, "bud": 40000, "ytd": 16227, "curveKey": "linear", "hist": null}, {"gl": "203-474-731.000", "desc": "Operating Supplies", "fund": "203", "fundName": "Local Street Fund", "dept": "474", "deptName": "Traffic Services", "type": "exp", "fy26": 1200, "bud": 2500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "203-478-731.000", "desc": "Operating Supplies (Salt)", "fund": "203", "fundName": "Local Street Fund", "dept": "478", "deptName": "Winter Services", "type": "exp", "fy26": 5558, "bud": 4500, "ytd": 3060, "curveKey": "winter_salt", "hist": null}, {"gl": "203-478-810.000", "desc": "Public Works Contract (Plowing)", "fund": "203", "fundName": "Local Street Fund", "dept": "478", "deptName": "Winter Services", "type": "exp", "fy26": 45900, "bud": 45000, "ytd": 9180, "curveKey": "winter_plow", "hist": null}, {"gl": "203-902-970.446", "desc": "Capital Outlay - Streets & Alleys", "fund": "203", "fundName": "Local Street Fund", "dept": "902", "deptName": "Capital Assets", "type": "exp", "fy26": 21985, "bud": 60000, "ytd": 56800, "curveKey": "lump_capital", "hist": null}, {"gl": "203-920-814.000", "desc": "Engineering Services", "fund": "203", "fundName": "Local Street Fund", "dept": "920", "deptName": "Administration", "type": "exp", "fy26": 0, "bud": 500, "ytd": 0, "curveKey": "lump_contract", "hist": null}, {"gl": "203-920-827.000", "desc": "Administrative Service Charges", "fund": "203", "fundName": "Local Street Fund", "dept": "920", "deptName": "Administration", "type": "exp", "fy26": 3900, "bud": 3900, "ytd": 3900, "curveKey": "lump_jul1", "hist": null}, {"gl": "203-920-890.000", "desc": "Service Charges", "fund": "203", "fundName": "Local Street Fund", "dept": "920", "deptName": "Administration", "type": "exp", "fy26": 660, "bud": 200, "ytd": 304, "curveKey": "linear", "hist": null}, {"gl": "211-000-665.000", "desc": "Interest & Dividend Income", "fund": "211", "fundName": "Arts Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 6923, "bud": 1000, "ytd": 2997, "curveKey": "linear", "hist": null}, {"gl": "211-000-699.101", "desc": "Transfers In - General Fund", "fund": "211", "fundName": "Arts Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 58000, "bud": 50000, "ytd": 50000, "curveKey": "lump_jul1", "hist": null}, {"gl": "211-753-728.000", "desc": "Postage", "fund": "211", "fundName": "Arts Fund", "dept": "753", "deptName": "Arts", "type": "exp", "fy26": 252, "bud": 500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "211-753-809.000", "desc": "Contractual Services", "fund": "211", "fundName": "Arts Fund", "dept": "753", "deptName": "Arts", "type": "exp", "fy26": 184, "bud": 2500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "211-753-890.000", "desc": "Service Charges", "fund": "211", "fundName": "Arts Fund", "dept": "753", "deptName": "Arts", "type": "exp", "fy26": 1130, "bud": 1000, "ytd": 437, "curveKey": "linear", "hist": null}, {"gl": "211-753-900.000", "desc": "Printing & Publishing", "fund": "211", "fundName": "Arts Fund", "dept": "753", "deptName": "Arts", "type": "exp", "fy26": 705, "bud": 1000, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "211-753-955.000", "desc": "Miscellaneous Expenses", "fund": "211", "fundName": "Arts Fund", "dept": "753", "deptName": "Arts", "type": "exp", "fy26": 1750, "bud": 750, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "211-902-970.211", "desc": "Capital Outlay - Arts", "fund": "211", "fundName": "Arts Fund", "dept": "902", "deptName": "Capital Assets", "type": "exp", "fy26": 10079, "bud": 50000, "ytd": 8000, "curveKey": "lump_capital", "hist": null}, {"gl": "218-000-406.000", "desc": "Infrastructure Taxes", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 536801, "bud": 554452, "ytd": 469746, "curveKey": "prop_tax", "hist": null}, {"gl": "218-000-532.000", "desc": "Local Grants", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 7626, "bud": 0, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "218-000-569.000", "desc": "State Grants", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 229035, "bud": 0, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "218-000-573.000", "desc": "Local Community Stabilization", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 528, "bud": 2000, "ytd": 109, "curveKey": "lump_grant", "hist": null}, {"gl": "218-000-665.000", "desc": "Interest & Dividend Income", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 60364, "bud": 20000, "ytd": 22634, "curveKey": "linear", "hist": null}, {"gl": "218-000-699.248", "desc": "Transfers In - DDA", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 100000, "bud": 0, "ytd": 0, "curveKey": "lump_jul1", "hist": null}, {"gl": "218-902-970.003", "desc": "Capital Outlay - Facilities", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "902", "deptName": "Capital Assets", "type": "exp", "fy26": 55389, "bud": 45000, "ytd": 2046, "curveKey": "lump_capital", "hist": null}, {"gl": "218-902-970.446", "desc": "Capital Outlay - Streets & Alleys", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "902", "deptName": "Capital Assets", "type": "exp", "fy26": 96497, "bud": 150000, "ytd": 209946, "curveKey": "lump_capital", "hist": null}, {"gl": "218-902-970.447", "desc": "Capital Outlay - Woodward Grant", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "902", "deptName": "Capital Assets", "type": "exp", "fy26": 6398, "bud": 0, "ytd": 0, "curveKey": "lump_capital", "hist": null}, {"gl": "218-902-970.750", "desc": "Capital Outlay - Recreation", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "902", "deptName": "Capital Assets", "type": "exp", "fy26": 9871, "bud": 0, "ytd": 0, "curveKey": "lump_capital", "hist": null}, {"gl": "218-905-991.044", "desc": "Principal: 2017 Street Bonds", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "905", "deptName": "Debt Service", "type": "exp", "fy26": 195000, "bud": 205000, "ytd": 205000, "curveKey": "lump_debt", "hist": null}, {"gl": "218-905-992.044", "desc": "Interest: 2017 Street Bonds", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "905", "deptName": "Debt Service", "type": "exp", "fy26": 51525, "bud": 45525, "ytd": 24300, "curveKey": "lump_debt", "hist": null}, {"gl": "218-905-993.000", "desc": "Paying Agent Fees", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "905", "deptName": "Debt Service", "type": "exp", "fy26": 1000, "bud": 1000, "ytd": 0, "curveKey": "lump_debt", "hist": null}, {"gl": "218-920-890.000", "desc": "Service Charges", "fund": "218", "fundName": "Infrastructure Improvements", "dept": "920", "deptName": "Administration", "type": "exp", "fy26": 3952, "bud": 1500, "ytd": 1381, "curveKey": "linear", "hist": null}, {"gl": "226-000-403.000", "desc": "Refuse Collection Taxes", "fund": "226", "fundName": "Solid Waste Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 306510, "bud": 316599, "ytd": 268229, "curveKey": "prop_tax", "hist": null}, {"gl": "226-000-573.000", "desc": "Local Community Stabilization", "fund": "226", "fundName": "Solid Waste Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 302, "bud": 150, "ytd": 62, "curveKey": "lump_grant", "hist": null}, {"gl": "226-000-630.000", "desc": "Service Charges", "fund": "226", "fundName": "Solid Waste Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 214050, "bud": 215500, "ytd": 74653, "curveKey": "solid_waste_chg", "hist": null}, {"gl": "226-000-642.000", "desc": "Sales", "fund": "226", "fundName": "Solid Waste Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": -179, "bud": 300, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "226-000-662.000", "desc": "Utility Bill Penalties", "fund": "226", "fundName": "Solid Waste Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 3682, "bud": 2000, "ytd": 1295, "curveKey": "linear", "hist": null}, {"gl": "226-000-665.000", "desc": "Interest & Dividend Income", "fund": "226", "fundName": "Solid Waste Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 7026, "bud": 2500, "ytd": 2651, "curveKey": "linear", "hist": null}, {"gl": "226-248-702.000", "desc": "Administration Wages", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 49164, "bud": 53750, "ytd": 21256, "curveKey": "linear", "hist": null}, {"gl": "226-248-711.000", "desc": "Social Security & Medicare", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 3696, "bud": 4031, "ytd": 1544, "curveKey": "linear", "hist": null}, {"gl": "226-248-712.000", "desc": "Medical Insurance", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 3753, "bud": 5000, "ytd": 2482, "curveKey": "linear", "hist": null}, {"gl": "226-248-712.001", "desc": "Medical Insurance - Employee Cont.", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": -282, "bud": -500, "ytd": -140, "curveKey": "linear", "hist": null}, {"gl": "226-248-712.002", "desc": "Retirement - HCSP", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 1057, "bud": 1613, "ytd": 458, "curveKey": "linear", "hist": null}, {"gl": "226-248-712.003", "desc": "Medical Insurance - Retirees", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 851, "bud": 780, "ytd": 357, "curveKey": "linear", "hist": null}, {"gl": "226-248-713.000", "desc": "Life Insurance", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 91, "bud": 450, "ytd": 51, "curveKey": "linear", "hist": null}, {"gl": "226-248-714.000", "desc": "Retirement - DB (Active Employees)", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 4002, "bud": 4100, "ytd": 1534, "curveKey": "linear", "hist": null}, {"gl": "226-248-714.500", "desc": "Retirement - DC (Active Employees)", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 10, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "226-248-715.000", "desc": "Worker's Compensation", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 432, "bud": 400, "ytd": 216, "curveKey": "linear", "hist": null}, {"gl": "226-248-716.000", "desc": "Unemployment Compensation", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 0, "bud": 25, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "226-248-890.000", "desc": "Service Charges", "fund": "226", "fundName": "Solid Waste Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 1056, "bud": 500, "ytd": 371, "curveKey": "linear", "hist": null}, {"gl": "226-528-805.000", "desc": "Refuse Collections Contract", "fund": "226", "fundName": "Solid Waste Fund", "dept": "528", "deptName": "Refuse Collection & Disposal", "type": "exp", "fy26": 245088, "bud": 275859, "ytd": 94823, "curveKey": "linear", "hist": [224220, 232507, 230640, 238552, 245088]}, {"gl": "226-528-806.250", "desc": "Special Household Waste Prog", "fund": "226", "fundName": "Solid Waste Fund", "dept": "528", "deptName": "Refuse Collection & Disposal", "type": "exp", "fy26": 17319, "bud": 17500, "ytd": 5514, "curveKey": "linear", "hist": null}, {"gl": "226-528-810.000", "desc": "Public Works Contract", "fund": "226", "fundName": "Solid Waste Fund", "dept": "528", "deptName": "Refuse Collection & Disposal", "type": "exp", "fy26": 28521, "bud": 35000, "ytd": 75780, "curveKey": "linear", "hist": null}, {"gl": "226-528-810.001", "desc": "Leaf Collection", "fund": "226", "fundName": "Solid Waste Fund", "dept": "528", "deptName": "Refuse Collection & Disposal", "type": "exp", "fy26": 91922, "bud": 85000, "ytd": 3136, "curveKey": "leaf_coll", "hist": [66824, 74504, 63449, 55420, 91922]}, {"gl": "226-528-810.100", "desc": "Street Sweeping", "fund": "226", "fundName": "Solid Waste Fund", "dept": "528", "deptName": "Refuse Collection & Disposal", "type": "exp", "fy26": 0, "bud": 23000, "ytd": 0, "curveKey": "lump_contract", "hist": null}, {"gl": "226-528-827.000", "desc": "Administrative Service Charge", "fund": "226", "fundName": "Solid Waste Fund", "dept": "528", "deptName": "Refuse Collection & Disposal", "type": "exp", "fy26": 19259, "bud": 19779, "ytd": 19779, "curveKey": "lump_jul1", "hist": null}, {"gl": "226-528-827.200", "desc": "Charges for Services - IT", "fund": "226", "fundName": "Solid Waste Fund", "dept": "528", "deptName": "Refuse Collection & Disposal", "type": "exp", "fy26": 9538, "bud": 9796, "ytd": 9796, "curveKey": "lump_jul1", "hist": null}, {"gl": "248-000-405.000", "desc": "T.I.F.A. Taxes", "fund": "248", "fundName": "Downtown Development Authority", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 136479, "bud": 160266, "ytd": 110823, "curveKey": "tifa_tax", "hist": null}, {"gl": "248-000-410.500", "desc": "Delinquent Tax Collection", "fund": "248", "fundName": "Downtown Development Authority", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 2997, "bud": 100, "ytd": 8490, "curveKey": "lump_grant", "hist": null}, {"gl": "248-000-573.000", "desc": "Local Community Stabilization", "fund": "248", "fundName": "Downtown Development Authority", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 1660, "bud": 1000, "ytd": 1948, "curveKey": "lump_grant", "hist": null}, {"gl": "248-000-665.000", "desc": "Interest & Dividend Income", "fund": "248", "fundName": "Downtown Development Authority", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 3747, "bud": 1000, "ytd": 1892, "curveKey": "linear", "hist": null}, {"gl": "248-728-809.000", "desc": "Contractual Services", "fund": "248", "fundName": "Downtown Development Authority", "dept": "728", "deptName": "Development Activities", "type": "exp", "fy26": 46491, "bud": 40000, "ytd": 12750, "curveKey": "linear", "hist": null}, {"gl": "248-728-827.000", "desc": "Administrative Service Charge", "fund": "248", "fundName": "Downtown Development Authority", "dept": "728", "deptName": "Development Activities", "type": "exp", "fy26": 14200, "bud": 14200, "ytd": 14200, "curveKey": "lump_jul1", "hist": null}, {"gl": "248-728-890.000", "desc": "Service Charges", "fund": "248", "fundName": "Downtown Development Authority", "dept": "728", "deptName": "Development Activities", "type": "exp", "fy26": 265, "bud": 150, "ytd": 146, "curveKey": "linear", "hist": null}, {"gl": "248-728-995.218", "desc": "Transfers Out - Infrastructure", "fund": "248", "fundName": "Downtown Development Authority", "dept": "728", "deptName": "Development Activities", "type": "exp", "fy26": 100000, "bud": 0, "ytd": 0, "curveKey": "lump_jul1", "hist": null}, {"gl": "251-000-408.000", "desc": "Pool Operating Taxes", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 227556, "bud": 235047, "ytd": 199134, "curveKey": "prop_tax", "hist": [186088, 192835, 205924, 219681, 227556]}, {"gl": "251-000-573.000", "desc": "Local Community Stabilization", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 224, "bud": 500, "ytd": 46, "curveKey": "lump_grant", "hist": null}, {"gl": "251-000-636.100", "desc": "Pool Visitor Fees", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 2786, "bud": 1000, "ytd": 0, "curveKey": "pool_visitors", "hist": null}, {"gl": "251-000-636.200", "desc": "Swimming Lesson Fees", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 8595, "bud": 5000, "ytd": 2331, "curveKey": "swim_lessons", "hist": [9770, 6080, 9492, 8690, 8595]}, {"gl": "251-000-636.300", "desc": "Swim Team Fees", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 84334, "bud": 70000, "ytd": 1510, "curveKey": "swim_team_rev", "hist": [55260, 62314, 68534, 75768, 84334]}, {"gl": "251-000-665.000", "desc": "Interest & Dividend Income", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 4539, "bud": 1000, "ytd": 1558, "curveKey": "linear", "hist": null}, {"gl": "251-000-671.000", "desc": "Miscellaneous Other Revenues", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 110, "bud": 0, "ytd": 515, "curveKey": "linear", "hist": null}, {"gl": "251-759-702.000", "desc": "Administration Wages", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 42538, "bud": 34100, "ytd": 16720, "curveKey": "linear", "hist": [0, 27881, 35063, 63510, 42538]}, {"gl": "251-759-704.000", "desc": "Part-Time Wages", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 97224, "bud": 84495, "ytd": 60830, "curveKey": "pool_pt_wages", "hist": [61310, 69281, 81934, 66841, 97224]}, {"gl": "251-759-711.000", "desc": "Social Security & Medicare", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 13921, "bud": 10613, "ytd": 4572, "curveKey": "linear", "hist": null}, {"gl": "251-759-712.000", "desc": "Medical Insurance", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 1560, "bud": 3000, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "251-759-712.001", "desc": "Medical Insurance - Employee Cont.", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": -493, "bud": -300, "ytd": -222, "curveKey": "linear", "hist": null}, {"gl": "251-759-712.002", "desc": "Retirement - HCSP", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 1133, "bud": 1023, "ytd": 508, "curveKey": "linear", "hist": null}, {"gl": "251-759-713.000", "desc": "Life Insurance", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 133, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "251-759-715.000", "desc": "Worker's Compensation", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 2026, "bud": 2250, "ytd": 1015, "curveKey": "linear", "hist": null}, {"gl": "251-759-731.000", "desc": "Operating Supplies", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 12219, "bud": 10000, "ytd": 2705, "curveKey": "linear", "hist": null}, {"gl": "251-759-731.500", "desc": "Pool Chemicals", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 212, "bud": 4000, "ytd": 417, "curveKey": "pool_chem", "hist": null}, {"gl": "251-759-738.000", "desc": "Licenses & Permits", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 525, "bud": 400, "ytd": 89, "curveKey": "linear", "hist": null}, {"gl": "251-759-827.200", "desc": "Charges for Services - IT", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 3167, "bud": 3246, "ytd": 3246, "curveKey": "lump_jul1", "hist": null}, {"gl": "251-759-880.200", "desc": "Swim Team", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 43173, "bud": 43000, "ytd": 16443, "curveKey": "pool_swim_exp", "hist": [27533, 40984, 34774, 41321, 43173]}, {"gl": "251-759-880.300", "desc": "Suits & Sweats/uniforms", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 263, "bud": 5000, "ytd": 0, "curveKey": "pool_swim_exp", "hist": null}, {"gl": "251-759-880.400", "desc": "Synchronized Swimming", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 1007, "bud": 900, "ytd": 920, "curveKey": "pool_swim_exp", "hist": null}, {"gl": "251-759-890.000", "desc": "Service Charges", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 662, "bud": 250, "ytd": 179, "curveKey": "linear", "hist": null}, {"gl": "251-759-920.000", "desc": "Public Utilities", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 29872, "bud": 25000, "ytd": 8100, "curveKey": "pool_util", "hist": [9767, 26079, 21163, 30462, 29872]}, {"gl": "251-759-920.300", "desc": "Utilities - Water", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 3607, "bud": 7500, "ytd": 3456, "curveKey": "pool_util", "hist": null}, {"gl": "251-759-929.000", "desc": "Equipment Maintenance", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 740, "bud": 2000, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "251-759-929.500", "desc": "Pool Maintenance", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 21806, "bud": 40000, "ytd": 7054, "curveKey": "pool_maint", "hist": [44310, 11913, 51682, 22648, 21806]}, {"gl": "251-759-931.000", "desc": "Building Maintenance", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 497, "bud": 12500, "ytd": 329, "curveKey": "linear", "hist": null}, {"gl": "251-759-970.000", "desc": "Capital Outlay", "fund": "251", "fundName": "Pool/Fitness Facility", "dept": "759", "deptName": "Pool/Fitness Operations", "type": "exp", "fy26": 12118, "bud": 13632, "ytd": 0, "curveKey": "lump_capital", "hist": null}, {"gl": "253-000-665.100", "desc": "Investment gains and losses", "fund": "253", "fundName": "SCAF Parks Endowment", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 649888, "bud": 60000, "ytd": -45425, "curveKey": "lump_grant", "hist": null}, {"gl": "253-966-995.401", "desc": "Transfers Out - Capital Improvement", "fund": "253", "fundName": "SCAF Parks Endowment", "dept": "966", "deptName": "Transfers Out", "type": "exp", "fy26": 0, "bud": 200000, "ytd": 200000, "curveKey": "lump_jul1", "hist": null}, {"gl": "259-000-573.000", "desc": "Local Community Stabilization", "fund": "259", "fundName": "SCAF Remainder Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 0, "bud": 500, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "259-000-665.000", "desc": "Interest & Dividend Income", "fund": "259", "fundName": "SCAF Remainder Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 49502, "bud": 25000, "ytd": 18456, "curveKey": "linear", "hist": null}, {"gl": "259-248-890.000", "desc": "Service Charges", "fund": "259", "fundName": "SCAF Remainder Fund", "dept": "248", "deptName": "General Government", "type": "exp", "fy26": 0, "bud": 200, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "271-000-407.000", "desc": "Library Taxes", "fund": "271", "fundName": "Library Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 59076, "bud": 56135, "ytd": 47555, "curveKey": "prop_tax", "hist": null}, {"gl": "271-000-573.000", "desc": "Local Community Stabilization", "fund": "271", "fundName": "Library Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 98, "bud": 0, "ytd": 12, "curveKey": "lump_grant", "hist": null}, {"gl": "271-000-665.000", "desc": "Interest & Dividend Income", "fund": "271", "fundName": "Library Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 2564, "bud": 500, "ytd": 892, "curveKey": "linear", "hist": null}, {"gl": "271-790-800.000", "desc": "Library Services Contract", "fund": "271", "fundName": "Library Fund", "dept": "790", "deptName": "Library", "type": "exp", "fy26": 51035, "bud": 52413, "ytd": 0, "curveKey": "lump_contract", "hist": null}, {"gl": "271-790-827.000", "desc": "Administrative Service Charge", "fund": "271", "fundName": "Library Fund", "dept": "790", "deptName": "Library", "type": "exp", "fy26": 14000, "bud": 14000, "ytd": 14000, "curveKey": "lump_jul1", "hist": null}, {"gl": "271-790-890.000", "desc": "Service Charges", "fund": "271", "fundName": "Library Fund", "dept": "790", "deptName": "Library", "type": "exp", "fy26": 277, "bud": 175, "ytd": 80, "curveKey": "linear", "hist": null}, {"gl": "297-000-642.000", "desc": "Sales", "fund": "297", "fundName": "Historical Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 11040, "bud": 7500, "ytd": 1225, "curveKey": "linear", "hist": null}, {"gl": "297-000-665.000", "desc": "Interest & Dividend Income", "fund": "297", "fundName": "Historical Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 603, "bud": 10, "ytd": 200, "curveKey": "linear", "hist": null}, {"gl": "297-000-675.000", "desc": "Contributions & Donations", "fund": "297", "fundName": "Historical Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 1500, "bud": 350, "ytd": 0, "curveKey": "lump_grant", "hist": null}, {"gl": "297-000-675.250", "desc": "Sponsors", "fund": "297", "fundName": "Historical Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 0, "bud": 10, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "297-803-731.000", "desc": "Operating Supplies", "fund": "297", "fundName": "Historical Fund", "dept": "803", "deptName": "Historic Activities", "type": "exp", "fy26": 12703, "bud": 3000, "ytd": 39, "curveKey": "linear", "hist": null}, {"gl": "297-803-890.000", "desc": "Service Charges", "fund": "297", "fundName": "Historical Fund", "dept": "803", "deptName": "Historic Activities", "type": "exp", "fy26": 19, "bud": 100, "ytd": 3, "curveKey": "linear", "hist": null}, {"gl": "297-803-931.000", "desc": "Building Maintenance", "fund": "297", "fundName": "Historical Fund", "dept": "803", "deptName": "Historic Activities", "type": "exp", "fy26": 2381, "bud": 650, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "297-803-955.000", "desc": "Miscellaneous Expenses", "fund": "297", "fundName": "Historical Fund", "dept": "803", "deptName": "Historic Activities", "type": "exp", "fy26": 0, "bud": 200, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "301-000-404.000", "desc": "Debt Service Property Taxes", "fund": "301", "fundName": "Debt Service (Voted Bonds)", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 206650, "bud": 208234, "ytd": 175975, "curveKey": "prop_tax", "hist": null}, {"gl": "301-000-573.000", "desc": "Local Community Stabilization", "fund": "301", "fundName": "Debt Service (Voted Bonds)", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 229, "bud": 250, "ytd": 111, "curveKey": "lump_grant", "hist": null}, {"gl": "301-905-809.000", "desc": "Contractual Services", "fund": "301", "fundName": "Debt Service (Voted Bonds)", "dept": "905", "deptName": "Debt Service", "type": "exp", "fy26": 0, "bud": 1500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "301-905-816.000", "desc": "Paying Agent Fees", "fund": "301", "fundName": "Debt Service (Voted Bonds)", "dept": "905", "deptName": "Debt Service", "type": "exp", "fy26": 825, "bud": 825, "ytd": 0, "curveKey": "lump_debt", "hist": null}, {"gl": "301-905-991.047", "desc": "Principal: Community Center Debt", "fund": "301", "fundName": "Debt Service (Voted Bonds)", "dept": "905", "deptName": "Debt Service", "type": "exp", "fy26": 175000, "bud": 200000, "ytd": 0, "curveKey": "lump_debt", "hist": null}, {"gl": "301-905-994.047", "desc": "Interest: Community Center Debt", "fund": "301", "fundName": "Debt Service (Voted Bonds)", "dept": "905", "deptName": "Debt Service", "type": "exp", "fy26": 25025, "bud": 17499, "ytd": 8750, "curveKey": "lump_debt", "hist": null}, {"gl": "401-000-665.000", "desc": "Interest & Dividend Income", "fund": "401", "fundName": "Capital Improvement Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 12310, "bud": 3500, "ytd": 5060, "curveKey": "linear", "hist": null}, {"gl": "401-000-699.101", "desc": "Transfers In - General Fund", "fund": "401", "fundName": "Capital Improvement Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 100000, "bud": 100000, "ytd": 100000, "curveKey": "lump_jul1", "hist": null}, {"gl": "401-000-699.253", "desc": "Transfers In - SCAF-PSRF", "fund": "401", "fundName": "Capital Improvement Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 0, "bud": 200000, "ytd": 200000, "curveKey": "lump_jul1", "hist": null}, {"gl": "401-901-970.440", "desc": "Capital Outlay - Public Works", "fund": "401", "fundName": "Capital Improvement Fund", "dept": "901", "deptName": "Capital Outlay", "type": "exp", "fy26": 8300, "bud": 10000, "ytd": 0, "curveKey": "lump_capital", "hist": null}, {"gl": "401-902-970.300", "desc": "Capital Outlay - Police", "fund": "401", "fundName": "Capital Improvement Fund", "dept": "902", "deptName": "Capital Assets", "type": "exp", "fy26": 75935, "bud": 0, "ytd": 0, "curveKey": "lump_capital", "hist": null}, {"gl": "401-902-970.750", "desc": "Capital Outlay - Recreation", "fund": "401", "fundName": "Capital Improvement Fund", "dept": "902", "deptName": "Capital Assets", "type": "exp", "fy26": 0, "bud": 300000, "ytd": 872, "curveKey": "lump_capital", "hist": null}, {"gl": "401-920-890.000", "desc": "Service Charges", "fund": "401", "fundName": "Capital Improvement Fund", "dept": "920", "deptName": "Administration", "type": "exp", "fy26": 323, "bud": 300, "ytd": 287, "curveKey": "linear", "hist": null}, {"gl": "592-000-401.600", "desc": "Water Infrastructure Taxes", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 363509, "bud": 379020, "ytd": 321114, "curveKey": "prop_tax", "hist": null}, {"gl": "592-000-573.000", "desc": "Local Community Stabilization", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 356, "bud": 450, "ytd": 74, "curveKey": "lump_grant", "hist": null}, {"gl": "592-000-642.000", "desc": "Sales", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 1631462, "bud": 1693437, "ytd": 698369, "curveKey": "water_sales", "hist": [1569578, 1459651, 1438955, 1521173, 1631462]}, {"gl": "592-000-645.000", "desc": "Storm Water Runoff Fees", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 453968, "bud": 478150, "ytd": 160487, "curveKey": "stormwater_rev", "hist": null}, {"gl": "592-000-650.000", "desc": "IWC Charges", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 3752, "bud": 3300, "ytd": 1247, "curveKey": "linear", "hist": null}, {"gl": "592-000-662.000", "desc": "Utility Bill Penalties", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 30281, "bud": 15000, "ytd": 12352, "curveKey": "linear", "hist": null}, {"gl": "592-000-665.000", "desc": "Interest & Dividend Income", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 155607, "bud": 25000, "ytd": 64447, "curveKey": "linear", "hist": null}, {"gl": "592-000-671.000", "desc": "Miscellaneous Other Revenues", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 2, "bud": 0, "ytd": 60332, "curveKey": "linear", "hist": null}, {"gl": "592-000-682.000", "desc": "Ub Meter Upgrades", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "000", "deptName": "Revenues", "type": "rev", "fy26": 250, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "592-536-702.000", "desc": "Administration Wages", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 66337, "bud": 68750, "ytd": 27240, "curveKey": "linear", "hist": null}, {"gl": "592-536-711.000", "desc": "Social Security & Medicare", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 5065, "bud": 5156, "ytd": 2071, "curveKey": "linear", "hist": null}, {"gl": "592-536-712.000", "desc": "Medical Insurance", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 3778, "bud": 6435, "ytd": 2418, "curveKey": "linear", "hist": null}, {"gl": "592-536-712.001", "desc": "Medical Insurance - Employee Cont.", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": -294, "bud": -644, "ytd": -140, "curveKey": "linear", "hist": null}, {"gl": "592-536-712.002", "desc": "Retirement - HCSP", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 1057, "bud": 2063, "ytd": 458, "curveKey": "linear", "hist": null}, {"gl": "592-536-712.003", "desc": "Medical Insurance - Retirees", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 1865, "bud": 1800, "ytd": 851, "curveKey": "linear", "hist": null}, {"gl": "592-536-712.005", "desc": "Medical Insurance - HSA", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 0, "bud": 3800, "ytd": 0, "curveKey": "lump_hsa", "hist": null}, {"gl": "592-536-713.000", "desc": "Life Insurance", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 213, "bud": 500, "ytd": 113, "curveKey": "linear", "hist": null}, {"gl": "592-536-714.000", "desc": "Retirement - DB (Active Employees)", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 5301, "bud": 4300, "ytd": 1996, "curveKey": "linear", "hist": null}, {"gl": "592-536-714.003", "desc": "Retirement - DB (Retirees)", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 19590, "bud": 15900, "ytd": 610, "curveKey": "linear", "hist": null}, {"gl": "592-536-714.500", "desc": "Retirement - DC (Active Employees)", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 24, "bud": 0, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "592-536-715.000", "desc": "Worker's Compensation", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 432, "bud": 350, "ytd": 216, "curveKey": "linear", "hist": null}, {"gl": "592-536-716.000", "desc": "Unemployment Compensation", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 10, "bud": 20, "ytd": 4, "curveKey": "linear", "hist": null}, {"gl": "592-536-728.000", "desc": "Postage", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 5021, "bud": 5003, "ytd": 1506, "curveKey": "linear", "hist": null}, {"gl": "592-536-731.000", "desc": "Operating Supplies", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 145, "bud": 500, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "592-536-809.000", "desc": "Contractual Services", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 16434, "bud": 17500, "ytd": 65620, "curveKey": "linear", "hist": null}, {"gl": "592-536-810.000", "desc": "Public Works Contract", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 227525, "bud": 241880, "ytd": 60641, "curveKey": "linear", "hist": null}, {"gl": "592-536-814.000", "desc": "Engineering Services", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 117, "bud": 75000, "ytd": 0, "curveKey": "lump_contract", "hist": null}, {"gl": "592-536-818.000", "desc": "Water Purchases", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 231231, "bud": 252750, "ytd": 101148, "curveKey": "linear", "hist": [185885, 206079, 194594, 210652, 231231]}, {"gl": "592-536-819.000", "desc": "Sewage Treatment", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 261793, "bud": 280850, "ytd": 93609, "curveKey": "linear", "hist": [230976, 236468, 252084, 230092, 261793]}, {"gl": "592-536-819.500", "desc": "Storm Water Treatment", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 449604, "bud": 478150, "ytd": 159674, "curveKey": "linear", "hist": [379855, 388841, 453962, 403761, 449604]}, {"gl": "592-536-820.000", "desc": "IWC Charges", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 2825, "bud": 3300, "ytd": 983, "curveKey": "linear", "hist": null}, {"gl": "592-536-827.000", "desc": "Administrative Service Charge", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 37396, "bud": 38406, "ytd": 38406, "curveKey": "lump_jul1", "hist": null}, {"gl": "592-536-827.200", "desc": "Charges for Services - IT", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 20058, "bud": 20600, "ytd": 20600, "curveKey": "lump_jul1", "hist": null}, {"gl": "592-536-861.000", "desc": "Mileage Allowance", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 0, "bud": 175, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "592-536-890.000", "desc": "Service Charges", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 2581, "bud": 3100, "ytd": 2962, "curveKey": "linear", "hist": null}, {"gl": "592-536-906.000", "desc": "Printing Water Bills", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 2095, "bud": 2350, "ytd": 781, "curveKey": "linear", "hist": null}, {"gl": "592-536-910.000", "desc": "Insurance & Bonds", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 9000, "bud": 10000, "ytd": 2250, "curveKey": "lump_contract", "hist": null}, {"gl": "592-536-929.000", "desc": "Equipment Maintenance", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 0, "bud": 250, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "592-536-937.000", "desc": "Water Meter Maintenance", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 877, "bud": 1000, "ytd": 1634, "curveKey": "linear", "hist": null}, {"gl": "592-536-939.000", "desc": "Sewer Maintenance", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 0, "bud": 1000, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "592-536-958.000", "desc": "Memberships and Dues", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 0, "bud": 1750, "ytd": 0, "curveKey": "linear", "hist": null}, {"gl": "592-536-970.000", "desc": "Capital Outlay", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 743436, "bud": 1480000, "ytd": 14085, "curveKey": "lump_capital", "hist": null}, {"gl": "592-536-970.594", "desc": "Capital Outlay - Sewer Projects", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 145917, "bud": 172325, "ytd": 139770, "curveKey": "lump_capital", "hist": null}, {"gl": "592-536-991.000", "desc": "Principal: GWK Drain Debt", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 0, "bud": 101000, "ytd": 233, "curveKey": "lump_debt", "hist": null}, {"gl": "592-536-993.003", "desc": "Paying Agent Fees", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 0, "bud": 10, "ytd": 0, "curveKey": "lump_debt", "hist": null}, {"gl": "592-536-994.100", "desc": "Interest: Governmental Debt", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 0, "bud": 250, "ytd": 0, "curveKey": "lump_debt", "hist": null}, {"gl": "592-536-994.200", "desc": "Interest: GWK Drain Debt", "fund": "592", "fundName": "Water & Sewer Fund", "dept": "536", "deptName": "Water & Sewer Systems", "type": "exp", "fy26": 649, "bud": 9750, "ytd": 21, "curveKey": "lump_debt", "hist": null}]}/*__DATA_END__*/;
+
+let DATA = JSON.parse(JSON.stringify(INITIAL_DATA));
+let IS_LIVE_UPLOAD = false;
+let HIDE_POLICE_LEGACY = false;
+let EXPLORER_SORT = { key: 'gl', dir: 1 };
+const CHARTS = {};
+
+// Utility formatters
+const fmt$ = (n) => {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  const sign = n < 0 ? '-' : '';
+  return sign + '$' + Math.round(Math.abs(n)).toLocaleString('en-US');
+};
+const fmtPct = (n) => (n === null || n === undefined || !isFinite(n)) ? '—' : Math.round(n) + '%';
+
+function computeElapsedPct(reportDateStr, fyStartStr, fyEndStr) {
+  const d = new Date(reportDateStr + 'T12:00:00');
+  const s = new Date(fyStartStr + 'T12:00:00');
+  const e = new Date(fyEndStr + 'T12:00:00');
+  const pct = ((d - s) / (e - s)) * 100;
+  return Math.max(0, Math.min(100, pct));
+}
+
+function formatPrettyDate(iso) {
+  const d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+// Piecewise linear interpolation on [0, 25.5, 42.7, 75, 100]
+const CURVE_X = [0, 25.5, 42.7, 75.0, 100];
+function interpolateCurve(curveArr, elapsedPct) {
+  if (elapsedPct <= 0) return curveArr[0];
+  if (elapsedPct >= 100) return curveArr[curveArr.length - 1];
+  for (let i = 0; i < CURVE_X.length - 1; i++) {
+    if (elapsedPct >= CURVE_X[i] && elapsedPct <= CURVE_X[i + 1]) {
+      const t = (elapsedPct - CURVE_X[i]) / (CURVE_X[i + 1] - CURVE_X[i]);
+      return curveArr[i] + t * (curveArr[i + 1] - curveArr[i]);
+    }
+  }
+  return elapsedPct;
+}
+
+function evalLine(line, elapsedPct) {
+  const cinfo = DATA.curves[line.curveKey] || DATA.curves.linear;
+  const mode = cinfo.mode;
+  const expPct = mode === 'linear' ? elapsedPct : interpolateCurve(cinfo.curve, elapsedPct);
+  const bud = line.bud || 0;
+  const ytd = line.ytd || 0;
+  const actPct = bud > 0 ? (ytd / bud) * 100 : (bud < 0 ? (ytd / bud) * 100 : null);
+  const expDol = bud * (expPct / 100);
+  const varPct = (actPct !== null) ? (actPct - expPct) : null;
+  const varDol = ytd - expDol;
+  const rem = bud - ytd;
+
+  let status = 'On Pace', statusClass = 'b-green', severity = 0;
+  if (bud === 0) {
+    if (Math.abs(ytd) >= 500) {
+      status = line.type === 'rev' ? 'Unbudgeted Rev' : 'Unbudgeted';
+      statusClass = line.type === 'rev' ? 'b-teal' : 'b-amber';
+      severity = line.type === 'rev' ? 0 : 1;
+    } else {
+      status = 'Inactive'; statusClass = 'b-slate';
+    }
+  } else if (bud < 0) {
+    // Contra account (employee/retiree health contributions)
+    status = 'Contra'; statusClass = 'b-slate';
+  } else if (mode === 'lump') {
+    if (line.type === 'exp' && ytd > bud * 1.02 && (ytd - bud) >= 500) {
+      status = 'Over Budget'; statusClass = 'b-red'; severity = 2;
+    } else if (line.type === 'rev' && ytd >= bud * 1.10 && (ytd - bud) >= 1500) {
+      status = 'Ahead'; statusClass = 'b-teal'; severity = 0;
+    } else {
+      status = 'Scheduled'; statusClass = 'b-slate'; severity = 0;
+    }
+  } else if (line.type === 'exp') {
+    if (actPct > 100 && (ytd - bud) >= 500) {
+      status = 'Over Budget'; statusClass = 'b-red'; severity = 2;
+    } else if (varPct >= 12 && varDol >= 1500) {
+      status = 'Off Pace (High)'; statusClass = 'b-red'; severity = 2;
+    } else if (varPct >= 6 && varDol >= 750) {
+      status = 'Watch'; statusClass = 'b-amber'; severity = 1;
+    } else {
+      status = 'On Pace'; statusClass = 'b-green'; severity = 0;
+    }
+  } else {
+    // Revenue
+    if (varPct <= -12 && varDol <= -1500) {
+      status = 'Behind Pace'; statusClass = 'b-red'; severity = 2;
+    } else if (varPct <= -6 && varDol <= -750) {
+      status = 'Watch (Low)'; statusClass = 'b-amber'; severity = 1;
+    } else if (varPct >= 12 && varDol >= 1500) {
+      status = 'Ahead'; statusClass = 'b-teal'; severity = 0;
+    } else {
+      status = 'On Pace'; statusClass = 'b-green'; severity = 0;
+    }
+  }
+
+  return {
+    ...line, mode, note: cinfo.note, curve: cinfo.curve,
+    expPct, actPct, expDol, varPct, varDol, rem, status, statusClass, severity
+  };
+}
+
+function modeBadge(mode) {
+  if (mode === 'seasonal') return '<span class="badge b-teal">Seasonal</span>';
+  if (mode === 'lump') return '<span class="badge b-slate">Lump-Sum</span>';
+  return '<span class="badge b-blue">Linear</span>';
+}
+
+function paceBarHtml(actPct, expPct, type, mode, severity) {
+  if (actPct === null || !isFinite(actPct)) return '<span style="color:var(--muted)">—</span>';
+  const fillW = Math.max(0, Math.min(100, actPct));
+  const markL = Math.max(0, Math.min(100, expPct));
+  let color = '#059669';
+  if (mode === 'lump') color = '#64748b';
+  else if (severity === 2) color = '#dc2626';
+  else if (severity === 1) color = '#d97706';
+  else if (type === 'rev' && actPct - expPct >= 12) color = '#0d9488';
+
+  const markerHtml = mode === 'lump' ? '' : `<div class="pace-marker" style="left:${markL}%;" title="Expected: ${Math.round(expPct)}%"></div>`;
+  return `<div class="pace-wrap" title="Actual: ${Math.round(actPct)}% | Expected: ${Math.round(expPct)}%">
+    <div class="pace-track">
+      <div class="pace-fill" style="width:${fillW}%;background:${color};"></div>
+      ${markerHtml}
+    </div>
+    <span class="pace-pct" style="color:${color};">${Math.round(actPct)}%</span>
+  </div>`;
+}
+
+function destroyChart(id) {
+  if (CHARTS[id]) { CHARTS[id].destroy(); delete CHARTS[id]; }
+}
+
+let ENRICHED = [];
+let ELAPSED_PCT = 42.7;
+
+function renderAll() {
+  ELAPSED_PCT = computeElapsedPct(DATA.meta.reportDate, DATA.meta.fyStart, DATA.meta.fyEnd);
+  ENRICHED = DATA.lines.map(l => evalLine(l, ELAPSED_PCT));
+
+  document.getElementById('hdrTitle').textContent = `${DATA.meta.city} — ${DATA.meta.fiscalYear} Budget Dashboard`;
+  document.getElementById('hdrDate').textContent = `As of ${formatPrettyDate(DATA.meta.reportDate)}`;
+  document.getElementById('hdrElapsed').textContent = `${ELAPSED_PCT.toFixed(1)}% of Fiscal Year Elapsed`;
+  document.getElementById('hdrBaseline').textContent = `Seasonality Baseline: ${DATA.meta.baseline}`;
+
+  document.getElementById('btnExportTop').style.display = IS_LIVE_UPLOAD ? 'inline-flex' : 'none';
+  document.getElementById('liveBanner').style.display = IS_LIVE_UPLOAD ? 'block' : 'none';
+
+  populateFundFilter();
+  renderOverview();
+  renderPolice();
+  renderRecreation();
+  renderExplorer();
+}
+
+function aggregateExpected(items) {
+  const bud = items.reduce((s, x) => s + x.bud, 0);
+  const ytd = items.reduce((s, x) => s + x.ytd, 0);
+  const expDol = items.reduce((s, x) => s + (x.bud > 0 ? x.expDol : 0), 0);
+  const actPct = bud > 0 ? (ytd / bud) * 100 : 0;
+  const expPct = bud > 0 ? (expDol / bud) * 100 : ELAPSED_PCT;
+  return { bud, ytd, expDol, actPct, expPct };
+}
+
+function renderOverview() {
+  const gfRev = aggregateExpected(ENRICHED.filter(x => x.fund === '101' && x.type === 'rev'));
+  const gfExp = aggregateExpected(ENRICHED.filter(x => x.fund === '101' && x.type === 'exp'));
+  const gfNet = gfRev.ytd - gfExp.ytd;
+  const gfBegFb = (DATA.funds['101'] && DATA.funds['101'].beg_fb) || 0;
+  const gfProjEndFb = gfBegFb + (gfRev.bud - gfExp.bud);
+  const gfFbPct = gfExp.bud > 0 ? (gfProjEndFb / gfExp.bud) * 100 : 0;
+
+  document.getElementById('overviewKpis').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">General Fund Revenues</div>
+      <div class="kpi-val">${fmt$(gfRev.ytd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(gfRev.bud)}</span><span>Exp: ${Math.round(gfRev.expPct)}%</span></div>
+      <div class="kpi-bar">${paceBarHtml(gfRev.actPct, gfRev.expPct, 'rev', 'seasonal', gfRev.actPct < gfRev.expPct - 8 ? 1 : 0)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">General Fund Expenditures</div>
+      <div class="kpi-val">${fmt$(gfExp.ytd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(gfExp.bud)}</span><span>Exp: ${Math.round(gfExp.expPct)}%</span></div>
+      <div class="kpi-bar">${paceBarHtml(gfExp.actPct, gfExp.expPct, 'exp', 'seasonal', gfExp.actPct > gfExp.expPct + 6 ? 1 : 0)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">General Fund Net Position YTD</div>
+      <div class="kpi-val" style="color:${gfNet >= 0 ? 'var(--green)' : 'var(--red)'};">${fmt$(gfNet)}</div>
+      <div class="kpi-sub"><span>Adopted Net: ${fmt$(gfRev.bud - gfExp.bud)}</span><span>Summer tax front-loaded</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Projected GF Ending Balance</div>
+      <div class="kpi-val">${fmt$(gfProjEndFb)}</div>
+      <div class="kpi-sub"><span>Beg FB: ${fmt$(gfBegFb)}</span><span class="badge b-green">${gfFbPct.toFixed(1)}% of Exp</span></div>
+    </div>
+  `;
+
+  // Department pacing chart (Fund 101)
+  const deptMap = {};
+  ENRICHED.filter(x => x.fund === '101' && x.type === 'exp' && x.bud > 0).forEach(x => {
+    if (!deptMap[x.dept]) deptMap[x.dept] = { name: x.deptName, items: [] };
+    deptMap[x.dept].items.push(x);
+  });
+  const depts = Object.values(deptMap).map(d => {
+    const agg = aggregateExpected(d.items);
+    return { name: d.name, ...agg };
+  }).sort((a, b) => b.bud - a.bud);
+
+  destroyChart('chartGfDepts');
+  CHARTS.chartGfDepts = new Chart(document.getElementById('chartGfDepts'), {
+    type: 'bar',
+    data: {
+      labels: depts.map(d => d.name),
+      datasets: [
+        { label: 'Actual YTD %', data: depts.map(d => +d.actPct.toFixed(1)), backgroundColor: '#2563eb', borderRadius: 4 },
+        { label: 'Expected % (Seasonality-Adj.)', data: depts.map(d => +d.expPct.toFixed(1)), backgroundColor: '#cbd5e1', borderRadius: 4 }
+      ]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw}%` } } },
+      scales: { x: { max: 110, ticks: { callback: v => v + '%' } } }
+    }
+  });
+
+  // Watchlist (Fund 101 & 251 with severity >= 1, or notable positive rev variance)
+  const watch = ENRICHED.filter(x => (x.fund === '101' || x.fund === '251') && (x.severity >= 1))
+    .sort((a, b) => b.severity - a.severity || Math.abs(b.varDol) - Math.abs(a.varDol));
+  document.getElementById('watchlistCount').textContent = `${watch.length} flagged`;
+  document.getElementById('watchlistBody').innerHTML = watch.length ? watch.map(x => `
+    <tr class="clickable" onclick="openDetailModal('${x.gl}')">
+      <td><div style="font-weight:600;">${x.desc}</div><div class="gl-code">${x.gl} · ${x.deptName}</div></td>
+      <td class="num">${fmt$(x.bud)}</td>
+      <td class="num">${fmt$(x.ytd)}</td>
+      <td>${paceBarHtml(x.actPct, x.expPct, x.type, x.mode, x.severity)}</td>
+      <td><span class="badge ${x.statusClass}">${x.status}</span></td>
+    </tr>
+  `).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px;">No material exceptions detected after seasonality adjustments.</td></tr>';
+
+  // All-Funds Summary
+  const fundIds = Object.keys(DATA.funds).sort();
+  let totBeg = 0, totRB = 0, totRY = 0, totEB = 0, totEY = 0;
+  const rows = fundIds.map(fid => {
+    const fmeta = DATA.funds[fid];
+    const rAgg = aggregateExpected(ENRICHED.filter(x => x.fund === fid && x.type === 'rev'));
+    const eAgg = aggregateExpected(ENRICHED.filter(x => x.fund === fid && x.type === 'exp'));
+    const net = rAgg.ytd - eAgg.ytd;
+    totBeg += fmeta.beg_fb; totRB += rAgg.bud; totRY += rAgg.ytd; totEB += eAgg.bud; totEY += eAgg.ytd;
+    return `<tr class="clickable" onclick="jumpToFund('${fid}')">
+      <td><strong>${fid}</strong> — ${fmeta.name}</td>
+      <td class="num">${fmt$(fmeta.beg_fb)}</td>
+      <td class="num">${fmt$(rAgg.bud)}</td>
+      <td class="num">${fmt$(rAgg.ytd)}</td>
+      <td>${rAgg.bud > 0 ? paceBarHtml(rAgg.actPct, rAgg.expPct, 'rev', 'seasonal', 0) : '—'}</td>
+      <td class="num">${fmt$(eAgg.bud)}</td>
+      <td class="num">${fmt$(eAgg.ytd)}</td>
+      <td>${eAgg.bud > 0 ? paceBarHtml(eAgg.actPct, eAgg.expPct, 'exp', 'seasonal', eAgg.actPct > eAgg.expPct + 12 ? 1 : 0) : '—'}</td>
+      <td class="num" style="font-weight:600;color:${net >= 0 ? 'var(--green)' : 'var(--red)'};">${fmt$(net)}</td>
+    </tr>`;
+  });
+  rows.push(`<tr class="total-row">
+    <td>ALL 15 ACTIVE FUNDS TOTAL</td>
+    <td class="num">${fmt$(totBeg)}</td>
+    <td class="num">${fmt$(totRB)}</td>
+    <td class="num">${fmt$(totRY)}</td>
+    <td class="num">${Math.round(totRY/totRB*100)}%</td>
+    <td class="num">${fmt$(totEB)}</td>
+    <td class="num">${fmt$(totEY)}</td>
+    <td class="num">${Math.round(totEY/totEB*100)}%</td>
+    <td class="num">${fmt$(totRY - totEY)}</td>
+  </tr>`);
+  document.getElementById('allFundsBody').innerHTML = rows.join('');
+}
+
+const LEGACY_POLICE_OBJS = ['712.003', '712.004', '712.006', '714.003'];
+function isPoliceLegacy(gl) { return LEGACY_POLICE_OBJS.some(o => gl.endsWith(o)); }
+
+function togglePoliceLegacy() {
+  HIDE_POLICE_LEGACY = !HIDE_POLICE_LEGACY;
+  document.getElementById('btnPoliceFilter').textContent = HIDE_POLICE_LEGACY ? 'Show Retiree Legacy Lines' : 'Hide Retiree Legacy Lines';
+  renderPolice();
+}
+
+function renderPolice() {
+  const allP = ENRICHED.filter(x => x.fund === '101' && x.dept === '301');
+  const ctrlP = allP.filter(x => !isPoliceLegacy(x.gl));
+  const legP = allP.filter(x => isPoliceLegacy(x.gl));
+  const totAgg = aggregateExpected(allP);
+  const ctrlAgg = aggregateExpected(ctrlP);
+  const legAgg = aggregateExpected(legP);
+  const ot = allP.find(x => x.gl === '101-301-703.000') || { bud: 0, ytd: 0, actPct: 0, expPct: 50, severity: 0 };
+
+  document.getElementById('policeKpis').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">Police Total (Dept 301)</div>
+      <div class="kpi-val">${fmt$(totAgg.ytd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(totAgg.bud)}</span><span>Exp: ${Math.round(totAgg.expPct)}%</span></div>
+      <div class="kpi-bar">${paceBarHtml(totAgg.actPct, totAgg.expPct, 'exp', 'seasonal', totAgg.actPct > totAgg.expPct + 6 ? 1 : 0)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Controllable Operations</div>
+      <div class="kpi-val">${fmt$(ctrlAgg.ytd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(ctrlAgg.bud)}</span><span>Exp: ${Math.round(ctrlAgg.expPct)}%</span></div>
+      <div class="kpi-bar">${paceBarHtml(ctrlAgg.actPct, ctrlAgg.expPct, 'exp', 'seasonal', ctrlAgg.actPct > ctrlAgg.expPct + 6 ? 1 : 0)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Retiree Legacy (Pension/HC)</div>
+      <div class="kpi-val">${fmt$(legAgg.ytd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(legAgg.bud)}</span><span>Fixed city obligation</span></div>
+      <div class="kpi-bar">${paceBarHtml(legAgg.actPct, legAgg.expPct, 'exp', 'linear', 0)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Overtime Burn Rate</div>
+      <div class="kpi-val">${fmt$(ot.ytd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(ot.bud)}</span><span>Seasonal Exp: ${Math.round(ot.expPct)}%</span></div>
+      <div class="kpi-bar">${paceBarHtml(ot.actPct, ot.expPct, 'exp', 'seasonal', ot.severity)}</div>
+    </div>
+  `;
+
+  // Key Police operational lines chart
+  const keyGls = ['101-301-705.000','101-301-702.000','101-301-703.000','101-301-704.000','101-301-731.000','101-301-751.000','101-301-809.000','101-301-930.000'];
+  const keyItems = keyGls.map(g => allP.find(x => x.gl === g)).filter(Boolean);
+  destroyChart('chartPoliceCats');
+  CHARTS.chartPoliceCats = new Chart(document.getElementById('chartPoliceCats'), {
+    type: 'bar',
+    data: {
+      labels: keyItems.map(x => x.desc),
+      datasets: [
+        { label: 'Actual YTD %', data: keyItems.map(x => +(x.actPct || 0).toFixed(1)), backgroundColor: '#1d4ed8', borderRadius: 4 },
+        { label: 'Expected %', data: keyItems.map(x => +x.expPct.toFixed(1)), backgroundColor: '#cbd5e1', borderRadius: 4 }
+      ]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      scales: { x: { max: 100, ticks: { callback: v => v + '%' } } }
+    }
+  });
+
+  // 5-Year OT & Part-Time chart
+  const pt = allP.find(x => x.gl === '101-301-704.000');
+  destroyChart('chartPoliceHist');
+  CHARTS.chartPoliceHist = new Chart(document.getElementById('chartPoliceHist'), {
+    type: 'bar',
+    data: {
+      labels: ['FY22', 'FY23', 'FY24', 'FY25', 'FY26', 'FY27 Bud', 'FY27 YTD'],
+      datasets: [
+        { label: 'Overtime (703.000)', data: [...(ot.hist || [0,0,0,0,0]), ot.bud, ot.ytd], backgroundColor: '#f59e0b', borderRadius: 4 },
+        { label: 'Part-Time (704.000)', data: [...(pt && pt.hist ? pt.hist : [0,0,0,0,0]), pt ? pt.bud : 0, pt ? pt.ytd : 0], backgroundColor: '#3b82f6', borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { ticks: { callback: v => '$' + (v/1000) + 'k' } } }
+    }
+  });
+
+  const shown = HIDE_POLICE_LEGACY ? ctrlP : allP;
+  const shownAgg = aggregateExpected(shown);
+  document.getElementById('policeBody').innerHTML = shown.map(x => `
+    <tr class="clickable" onclick="openDetailModal('${x.gl}')">
+      <td class="gl-code">${x.gl}</td>
+      <td>${x.desc} ${isPoliceLegacy(x.gl) ? '<span class="badge b-slate" style="margin-left:4px;">Legacy</span>' : ''}</td>
+      <td>${modeBadge(x.mode)}</td>
+      <td class="num">${fmt$(x.fy26)}</td>
+      <td class="num">${fmt$(x.bud)}</td>
+      <td class="num">${fmt$(x.ytd)}</td>
+      <td>${paceBarHtml(x.actPct, x.expPct, x.type, x.mode, x.severity)}</td>
+      <td class="num">${fmt$(x.rem)}</td>
+      <td><span class="badge ${x.statusClass}">${x.status}</span></td>
+    </tr>
+  `).join('') + `<tr class="total-row">
+    <td colspan="3">TOTAL (${HIDE_POLICE_LEGACY ? 'CONTROLLABLE ONLY' : 'ALL POLICE SERVICES'})</td>
+    <td class="num">${fmt$(shown.reduce((s,x)=>s+x.fy26,0))}</td>
+    <td class="num">${fmt$(shownAgg.bud)}</td>
+    <td class="num">${fmt$(shownAgg.ytd)}</td>
+    <td>${paceBarHtml(shownAgg.actPct, shownAgg.expPct, 'exp', 'seasonal', 0)}</td>
+    <td class="num">${fmt$(shownAgg.bud - shownAgg.ytd)}</td>
+    <td></td>
+  </tr>`;
+}
+
+function renderRecreation() {
+  const gfRecExp = ENRICHED.filter(x => x.fund === '101' && x.dept === '750');
+  const poolExp = ENRICHED.filter(x => x.fund === '251' && x.type === 'exp');
+  const poolRev = ENRICHED.filter(x => x.fund === '251' && x.type === 'rev');
+  const gfRecRevGls = ['101-000-653.000', '101-000-651.208', '101-000-667.000'];
+  const recRevAll = [...ENRICHED.filter(x => gfRecRevGls.includes(x.gl)), ...poolRev];
+
+  const gfRecAgg = aggregateExpected(gfRecExp);
+  const poolExpAgg = aggregateExpected(poolExp);
+  const combExpBud = gfRecAgg.bud + poolExpAgg.bud;
+  const combExpYtd = gfRecAgg.ytd + poolExpAgg.ytd;
+  const combExpPct = combExpBud > 0 ? (combExpYtd / combExpBud) * 100 : 0;
+  const combExpBench = combExpBud > 0 ? ((gfRecAgg.expDol + poolExpAgg.expDol) / combExpBud) * 100 : ELAPSED_PCT;
+
+  const feeRevs = recRevAll.filter(x => !x.gl.endsWith('408.000')); // non-tax fee revenues
+  const feeAgg = aggregateExpected(feeRevs);
+
+  document.getElementById('recKpis').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">Combined Rec + Pool Exp</div>
+      <div class="kpi-val">${fmt$(combExpYtd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(combExpBud)}</span><span>Seasonal Exp: ${Math.round(combExpBench)}%</span></div>
+      <div class="kpi-bar">${paceBarHtml(combExpPct, combExpBench, 'exp', 'seasonal', combExpPct > combExpBench + 6 ? 1 : 0)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">GF Recreation (Dept 750)</div>
+      <div class="kpi-val">${fmt$(gfRecAgg.ytd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(gfRecAgg.bud)}</span><span>Exp: ${Math.round(gfRecAgg.expPct)}%</span></div>
+      <div class="kpi-bar">${paceBarHtml(gfRecAgg.actPct, gfRecAgg.expPct, 'exp', 'seasonal', gfRecAgg.actPct > gfRecAgg.expPct + 6 ? 1 : 0)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Pool Fund (251) Expenses</div>
+      <div class="kpi-val">${fmt$(poolExpAgg.ytd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(poolExpAgg.bud)}</span><span>Exp: ${Math.round(poolExpAgg.expPct)}%</span></div>
+      <div class="kpi-bar">${paceBarHtml(poolExpAgg.actPct, poolExpAgg.expPct, 'exp', 'seasonal', poolExpAgg.actPct > poolExpAgg.expPct + 6 ? 1 : 0)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Program &amp; Pool Fee Revenues</div>
+      <div class="kpi-val">${fmt$(feeAgg.ytd)}</div>
+      <div class="kpi-sub"><span>Budget: ${fmt$(feeAgg.bud)}</span><span>Seasonal Exp: ${Math.round(feeAgg.expPct)}%</span></div>
+      <div class="kpi-bar">${paceBarHtml(feeAgg.actPct, feeAgg.expPct, 'rev', 'seasonal', feeAgg.actPct < feeAgg.expPct - 10 ? 1 : 0)}</div>
+    </div>
+  `;
+
+  // Seasonality Spotlight Chart
+  const spotGls = [
+    '251-759-704.000', '101-750-934.000', '101-750-730.000', '101-750-704.000',
+    '251-759-880.200', '101-000-653.000', '251-000-636.300'
+  ];
+  const spotItems = spotGls.map(g => ENRICHED.find(x => x.gl === g)).filter(Boolean);
+  destroyChart('chartRecSeasonal');
+  CHARTS.chartRecSeasonal = new Chart(document.getElementById('chartRecSeasonal'), {
+    type: 'bar',
+    data: {
+      labels: spotItems.map(x => `${x.fund === '251' ? 'Pool: ' : 'Rec: '}${x.desc}`),
+      datasets: [
+        { label: 'Actual FY27 YTD %', data: spotItems.map(x => +(x.actPct || 0).toFixed(1)), backgroundColor: '#0d9488', borderRadius: 4 },
+        { label: 'FY22–FY26 Seasonal Benchmark %', data: spotItems.map(x => +x.expPct.toFixed(1)), backgroundColor: '#1e293b', borderRadius: 4 },
+        { label: `Straight-Line (${ELAPSED_PCT.toFixed(0)}%)`, data: spotItems.map(() => +ELAPSED_PCT.toFixed(1)), backgroundColor: '#cbd5e1', borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { max: 100, ticks: { callback: v => v + '%' } } }
+    }
+  });
+
+  // Rec & Pool Revenues table
+  document.getElementById('recRevBody').innerHTML = recRevAll.map(x => `
+    <tr class="clickable" onclick="openDetailModal('${x.gl}')">
+      <td><div style="font-weight:600;">${x.desc}</div><div class="gl-code">${x.gl}</div></td>
+      <td>${modeBadge(x.mode)}</td>
+      <td class="num">${fmt$(x.bud)}</td>
+      <td class="num">${fmt$(x.ytd)}</td>
+      <td>${paceBarHtml(x.actPct, x.expPct, x.type, x.mode, x.severity)}</td>
+      <td><span class="badge ${x.statusClass}">${x.status}</span></td>
+    </tr>
+  `).join('');
+
+  // Pool Exp table
+  document.getElementById('poolExpBody').innerHTML = poolExp.map(x => `
+    <tr class="clickable" onclick="openDetailModal('${x.gl}')">
+      <td><div style="font-weight:600;">${x.desc}</div><div class="gl-code">${x.gl}</div></td>
+      <td>${modeBadge(x.mode)}</td>
+      <td class="num">${fmt$(x.bud)}</td>
+      <td class="num">${fmt$(x.ytd)}</td>
+      <td>${paceBarHtml(x.actPct, x.expPct, x.type, x.mode, x.severity)}</td>
+      <td><span class="badge ${x.statusClass}">${x.status}</span></td>
+    </tr>
+  `).join('');
+
+  // GF Rec Exp table
+  document.getElementById('recExpBody').innerHTML = gfRecExp.map(x => `
+    <tr class="clickable" onclick="openDetailModal('${x.gl}')">
+      <td class="gl-code">${x.gl}</td>
+      <td>${x.desc}</td>
+      <td>${modeBadge(x.mode)}</td>
+      <td class="num">${fmt$(x.fy26)}</td>
+      <td class="num">${fmt$(x.bud)}</td>
+      <td class="num">${fmt$(x.ytd)}</td>
+      <td>${paceBarHtml(x.actPct, x.expPct, x.type, x.mode, x.severity)}</td>
+      <td class="num">${fmt$(x.rem)}</td>
+      <td><span class="badge ${x.statusClass}">${x.status}</span></td>
+    </tr>
+  `).join('') + `<tr class="total-row">
+    <td colspan="3">TOTAL RECREATION (DEPT 750)</td>
+    <td class="num">${fmt$(gfRecExp.reduce((s,x)=>s+x.fy26,0))}</td>
+    <td class="num">${fmt$(gfRecAgg.bud)}</td>
+    <td class="num">${fmt$(gfRecAgg.ytd)}</td>
+    <td>${paceBarHtml(gfRecAgg.actPct, gfRecAgg.expPct, 'exp', 'seasonal', 0)}</td>
+    <td class="num">${fmt$(gfRecAgg.bud - gfRecAgg.ytd)}</td>
+    <td></td>
+  </tr>`;
+}
+
+function populateFundFilter() {
+  const sel = document.getElementById('expFund');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="ALL">All 15 Funds</option>' +
+    Object.keys(DATA.funds).sort().map(f => `<option value="${f}">${f} — ${DATA.funds[f].name}</option>`).join('');
+  if (cur && (cur === 'ALL' || DATA.funds[cur])) sel.value = cur;
+}
+
+function jumpToFund(fid) {
+  document.getElementById('expFund').value = fid;
+  switchTab('explorer');
+  renderExplorer();
+}
+
+function sortExplorer(key) {
+  if (EXPLORER_SORT.key === key) EXPLORER_SORT.dir *= -1;
+  else { EXPLORER_SORT.key = key; EXPLORER_SORT.dir = (key === 'gl' || key === 'desc') ? 1 : -1; }
+  renderExplorer();
+}
+
+function renderExplorer() {
+  const q = document.getElementById('expSearch').value.trim().toLowerCase();
+  const f = document.getElementById('expFund').value;
+  const t = document.getElementById('expType').value;
+  const m = document.getElementById('expMode').value;
+  const st = document.getElementById('expStatus').value;
+
+  let list = ENRICHED.filter(x => {
+    if (f !== 'ALL' && x.fund !== f) return false;
+    if (t !== 'ALL' && x.type !== t) return false;
+    if (m !== 'ALL' && x.mode !== m) return false;
+    if (st === 'alert' && x.severity < 2) return false;
+    if (st === 'watch' && x.severity !== 1) return false;
+    if (q && !(x.gl.toLowerCase().includes(q) || x.desc.toLowerCase().includes(q) || x.deptName.toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  const k = EXPLORER_SORT.key, d = EXPLORER_SORT.dir;
+  list.sort((a, b) => {
+    if (k === 'gl') return a.gl.localeCompare(b.gl) * d;
+    if (k === 'desc') return a.desc.localeCompare(b.desc) * d;
+    if (k === 'pct') return ((a.actPct ?? -999) - (b.actPct ?? -999)) * d;
+    return ((a[k] ?? 0) - (b[k] ?? 0)) * d;
+  });
+
+  document.getElementById('explorerCount').textContent = `${list.length} lines`;
+  document.getElementById('explorerBody').innerHTML = list.map(x => `
+    <tr class="clickable" onclick="openDetailModal('${x.gl}')">
+      <td class="gl-code">${x.gl}</td>
+      <td style="font-weight:500;">${x.desc}</td>
+      <td><span class="gl-code">${x.fund}</span> ${x.deptName}</td>
+      <td>${modeBadge(x.mode)}</td>
+      <td class="num">${fmt$(x.fy26)}</td>
+      <td class="num">${fmt$(x.bud)}</td>
+      <td class="num">${fmt$(x.ytd)}</td>
+      <td>${paceBarHtml(x.actPct, x.expPct, x.type, x.mode, x.severity)}</td>
+      <td class="num" style="color:${x.mode==='lump' ? 'var(--muted)' : (x.type==='exp' ? (x.varDol>0?'var(--red)':'var(--green)') : (x.varDol<0?'var(--red)':'var(--green)'))};">
+        ${x.mode === 'lump' ? '—' : (x.varDol > 0 ? '+' : '') + fmt$(x.varDol)}
+      </td>
+      <td><span class="badge ${x.statusClass}">${x.status}</span></td>
+    </tr>
+  `).join('');
+}
+
+// Detail Modal
+function openDetailModal(gl) {
+  const x = ENRICHED.find(i => i.gl === gl);
+  if (!x) return;
+  document.getElementById('dmGl').textContent = `${x.gl} · Fund ${x.fund} (${x.fundName}) · ${x.deptName}`;
+  document.getElementById('dmTitle').textContent = x.desc;
+  document.getElementById('dmMeta').innerHTML = `${modeBadge(x.mode)} &nbsp; <span class="badge ${x.statusClass}">${x.status}</span>`;
+  document.getElementById('dmNote').innerHTML = `<strong>Pacing Model (${x.mode.toUpperCase()}):</strong> ${x.note}`;
+  document.getElementById('dmStats').innerHTML = `
+    <div class="kpi-card" style="padding:10px 12px;"><div class="kpi-label">FY27 Budget</div><div class="kpi-val" style="font-size:19px;">${fmt$(x.bud)}</div></div>
+    <div class="kpi-card" style="padding:10px 12px;"><div class="kpi-label">FY27 YTD</div><div class="kpi-val" style="font-size:19px;">${fmt$(x.ytd)}</div></div>
+    <div class="kpi-card" style="padding:10px 12px;"><div class="kpi-label">Actual vs. Exp</div><div class="kpi-val" style="font-size:19px;">${fmtPct(x.actPct)} <span style="font-size:13px;color:var(--muted);">/ ${Math.round(x.expPct)}%</span></div></div>
+    <div class="kpi-card" style="padding:10px 12px;"><div class="kpi-label">Remaining</div><div class="kpi-val" style="font-size:19px;">${fmt$(x.rem)}</div></div>
+  `;
+
+  document.getElementById('detailModal').classList.add('open');
+
+  // Curve chart
+  destroyChart('chartDetailCurve');
+  CHARTS.chartDetailCurve = new Chart(document.getElementById('chartDetailCurve'), {
+    type: 'line',
+    data: {
+      labels: ['Jul 1', 'Oct 1', 'Early Dec', 'Mar 31', 'Jun 30'],
+      datasets: [
+        {
+          label: 'Expected Cumulative %',
+          data: x.curve,
+          borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.1)', fill: true, tension: 0.25
+        },
+        {
+          label: 'FY27 Current YTD %',
+          data: CURVE_X.map((cx, i) => {
+            // place single point at closest milestone for clean display
+            const diffs = CURVE_X.map(v => Math.abs(v - ELAPSED_PCT));
+            const minI = diffs.indexOf(Math.min(...diffs));
+            return i === minI ? +(x.actPct || 0).toFixed(1) : null;
+          }),
+          borderColor: '#dc2626', backgroundColor: '#dc2626', pointRadius: 7, showLine: false
+        }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, suggestedMax: 100, ticks: { callback: v => v + '%' } } } }
+  });
+
+  // Multi-year history chart
+  destroyChart('chartDetailHist');
+  const hLabels = x.hist ? ['FY22', 'FY23', 'FY24', 'FY25', 'FY26', 'FY27 Bud', 'FY27 YTD'] : ['FY26 Act', 'FY27 Bud', 'FY27 YTD'];
+  const hData = x.hist ? [...x.hist, x.bud, x.ytd] : [x.fy26, x.bud, x.ytd];
+  const hColors = x.hist
+    ? ['#94a3b8','#94a3b8','#94a3b8','#94a3b8','#64748b','#2563eb','#0d9488']
+    : ['#64748b','#2563eb','#0d9488'];
+  CHARTS.chartDetailHist = new Chart(document.getElementById('chartDetailHist'), {
+    type: 'bar',
+    data: { labels: hLabels, datasets: [{ label: 'Amount ($)', data: hData, backgroundColor: hColors, borderRadius: 4 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { ticks: { callback: v => '$' + (Math.abs(v) >= 1000 ? (v/1000).toFixed(0)+'k' : v) } } }
+    }
+  });
+}
+
+function closeDetailModal() { document.getElementById('detailModal').classList.remove('open'); }
+
+// Tabs
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+}
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+// Upload & BS&A Excel Parser
+function openUploadModal() { document.getElementById('uploadModal').classList.add('open'); }
+function closeUploadModal() { document.getElementById('uploadModal').classList.remove('open'); }
+
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('dragover');
+  if (e.dataTransfer.files.length) processUploadedFile(e.dataTransfer.files[0]);
+});
+function handleFileSelect(e) {
+  if (e.target.files.length) processUploadedFile(e.target.files[0]);
+}
+
+function parseNum(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return Math.round(v);
+  let s = String(v).trim().replace(/[$,\s]/g, '');
+  if (s.startsWith('(') && s.endsWith(')')) s = '-' + s.slice(1, -1);
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : Math.round(n);
+}
+
+function fallbackCurveKey(gl) {
+  if (DATA.seasonalityMap[gl]) return DATA.seasonalityMap[gl];
+  const obj = gl.split('-')[2] || '';
+  if (obj.startsWith('699.') || obj.startsWith('995.') || obj.startsWith('627.') || obj.startsWith('827.')) return 'lump_jul1';
+  if (obj.startsWith('970.')) return 'lump_capital';
+  if (obj.startsWith('991.') || obj.startsWith('992.') || obj.startsWith('994.')) return 'lump_debt';
+  return 'linear';
+}
+
+function processUploadedFile(file) {
+  const statusEl = document.getElementById('uploadStatus');
+  statusEl.textContent = `Parsing ${file.name}...`;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      // Detect report date from row 0 or filename
+      let repDate = DATA.meta.reportDate;
+      const r0 = String(rows[0]?.[0] || '');
+      const m1 = r0.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      const m2 = file.name.match(/(\d{4})[.\-_](\d{2})[.\-_](\d{2})/);
+      if (m1) repDate = `${m1[3]}-${m1[1].padStart(2,'0')}-${m1[2].padStart(2,'0')}`;
+      else if (m2) repDate = `${m2[1]}-${m2[2]}-${m2[3]}`;
+
+      // Derive FY start/end from report date (July 1 – June 30)
+      const rd = new Date(repDate + 'T12:00:00');
+      const yr = rd.getFullYear();
+      const fyEndYear = rd.getMonth() >= 6 ? yr + 1 : yr;
+      const fyStart = `${fyEndYear - 1}-07-01`;
+      const fyEnd = `${fyEndYear}-06-30`;
+      const fyLabel = `FY${String(fyEndYear).slice(2)}`;
+
+      // Detect column indices from header rows (usually rows 3-5)
+      let colFy26 = 2, colBud = 4, colYtd = 5;
+      for (let i = 0; i < Math.min(10, rows.length); i++) {
+        const rowStr = rows[i].map(c => String(c).toUpperCase());
+        if (rowStr.some(c => c.includes('GL NUMBER'))) {
+          // Check row i-2 and i-1 for column order (handles both standard & swapped BS&A layouts)
+          const hTop = (rows[i-2] || []).map(c => String(c).toUpperCase());
+          const hMid = (rows[i-1] || []).map(c => String(c).toUpperCase());
+          const hBot = rowStr;
+          for (let c = 2; c < 8; c++) {
+            const comb = `${hTop[c]||''} ${hMid[c]||''} ${hBot[c]||''}`;
+            if (comb.includes('AMENDED') && comb.includes('BUDGET')) colBud = c;
+            else if (comb.includes('THRU 06/30') && comb.includes('ACTIVITY')) colFy26 = c;
+            else if (comb.includes('ACTIVITY') && !comb.includes('THRU 06/30')) colYtd = c;
+          }
+          break;
+        }
+      }
+
+      const SKIP_FUNDS = new Set(['701', '737', '960', '998', '212']);
+      let curFund = '101', curFundName = 'General Fund', curDept = '000', curDeptName = 'Revenues', curType = 'rev';
+      const newLines = [];
+      const newFunds = JSON.parse(JSON.stringify(DATA.funds));
+      const oldHistMap = {};
+      INITIAL_DATA.lines.forEach(l => { if (l.hist) oldHistMap[l.gl] = l.hist; });
+
+      for (let i = 0; i < rows.length; i++) {
+        const c0 = String(rows[i][0] || '').trim();
+        const c1 = String(rows[i][1] || '').trim();
+        if (!c0 && !c1) continue;
+
+        const fm = c0.match(/^Fund\s+(\d+)\s*-\s*(.+)$/i);
+        if (fm) {
+          curFund = fm[1]; curFundName = fm[2].trim();
+          if (!SKIP_FUNDS.has(curFund) && !newFunds[curFund]) {
+            newFunds[curFund] = { name: curFundName, beg_fb: 0, category: 'Other' };
+          }
+          continue;
+        }
+        if (/^ESTIMATED REVENUES/i.test(c0)) { curType = 'rev'; continue; }
+        if (/^APPROPRIATIONS/i.test(c0)) { curType = 'exp'; continue; }
+        const dm = c0.match(/^Dept\s+(\d+)\s*-\s*(.*)$/i);
+        if (dm) {
+          curDept = dm[1];
+          curDeptName = (dm[2] || (curType === 'rev' ? 'Revenues' : 'Dept ' + dm[1])).trim();
+          continue;
+        }
+        if (/^BEGINNING FUND BALANCE$/i.test(c0) && !SKIP_FUNDS.has(curFund) && newFunds[curFund]) {
+          const bfb = parseNum(rows[i][3] || rows[i][colBud] || rows[i][2]);
+          if (bfb) newFunds[curFund].beg_fb = bfb;
+          continue;
+        }
+        if (/^\d{3}-\d{3}-\d{3}\.\d{3}$/.test(c0)) {
+          if (SKIP_FUNDS.has(curFund)) continue;
+          const fy26 = parseNum(rows[i][colFy26]);
+          const bud = parseNum(rows[i][colBud]);
+          const ytd = parseNum(rows[i][colYtd]);
+          if (fy26 === 0 && bud === 0 && ytd === 0) continue;
+          newLines.push({
+            gl: c0, desc: c1, fund: curFund,
+            fundName: (newFunds[curFund] && newFunds[curFund].name) || curFundName,
+            dept: curDept, deptName: curType === 'rev' ? 'Revenues' : curDeptName,
+            type: curType, fy26, bud, ytd,
+            curveKey: fallbackCurveKey(c0),
+            hist: oldHistMap[c0] || null
+          });
+        }
+      }
+
+      if (newLines.length < 20) throw new Error('Could not find BS&A GL rows in this file. Please ensure it is a standard BS&A Budget Report export.');
+
+      DATA = {
+        ...DATA,
+        meta: { ...DATA.meta, fiscalYear: fyLabel, fyStart, fyEnd, reportDate: repDate, sourceFile: file.name },
+        funds: newFunds,
+        lines: newLines
+      };
+      IS_LIVE_UPLOAD = true;
+      document.getElementById('liveBannerText').textContent = `Loaded live from "${file.name}" (${newLines.length} active lines as of ${formatPrettyDate(repDate)}).`;
+      closeUploadModal();
+      renderAll();
+    } catch (err) {
+      statusEl.innerHTML = `<span style="color:var(--red);font-weight:600;">Error: ${err.message}</span>`;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function resetToEmbedded() {
+  DATA = JSON.parse(JSON.stringify(INITIAL_DATA));
+  IS_LIVE_UPLOAD = false;
+  renderAll();
+}
+
+function exportUpdatedHtml() {
+  // Clone current HTML source, clean transient state, and inject updated DATA JSON
+  const clone = document.documentElement.cloneNode(true);
+  clone.querySelector('#liveBanner').style.display = 'none';
+  clone.querySelector('#btnExportTop').style.display = 'none';
+  clone.querySelector('#detailModal').classList.remove('open');
+  clone.querySelector('#uploadModal').classList.remove('open');
+  let html = '<!DOCTYPE html>\n' + clone.outerHTML;
+  const markerRe = /\/\*__DATA_START__\*\/[\s\S]*?\/\*__DATA_END__\*\//;
+  html = html.replace(markerRe, '/*__DATA_START__*/' + JSON.stringify(DATA) + '/*__DATA_END__*/');
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'index.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+window.addEventListener('DOMContentLoaded', renderAll);
+</script>
+</body>
+</html>
